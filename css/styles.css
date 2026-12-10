@@ -764,3 +764,18 @@ input[type=date], input[type=time] { min-width: 0; max-width: 100%; }
   .ls-prev { font-size: 11.5px; }
 }
 .lset.hd span:nth-child(3), .lset.hd span:nth-child(4) { text-align: center; }
+
+/* ============ Goal difficulty + auto targets ============ */
+.feas { display: inline-flex; align-items: center; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; background: var(--soft); color: var(--muted); }
+.feas.l0 { background: #dff3fb; color: #1b6f93; } .feas.l1 { background: #dcf6e8; color: #157a45; } .feas.l2 { background: #fff1d6; color: #8a5a00; }
+.feas.l3 { background: #ffe3d3; color: #a5420f; } .feas.l4 { background: #fde0e1; color: #b3262c; }
+:root[data-theme=dark] .feas.l0, body.cyber .feas.l0 { background: #10283a; color: #8cc9f2; } :root[data-theme=dark] .feas.l1, body.cyber .feas.l1 { background: #0f2a1d; color: #6fe3a3; }
+:root[data-theme=dark] .feas.l2, body.cyber .feas.l2 { background: #33270e; color: #f2c86a; } :root[data-theme=dark] .feas.l3, body.cyber .feas.l3 { background: #3a1f10; color: #f5a271; }
+:root[data-theme=dark] .feas.l4, body.cyber .feas.l4 { background: #3a1416; color: #f28b8f; }
+.goal-top { gap: 8px; } .goal-top .feas { margin-left: auto; } .hg-top .feas { margin-left: auto; margin-right: 6px; }
+.feas-note { margin: 6px 0 0; }
+.auto-t { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; background: var(--soft); }
+.auto-t.off .auto-nums, .auto-t.off .auto-why { opacity: .5; }
+.auto-nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0 8px; }
+.auto-nums div { display: flex; flex-direction: column; } .auto-nums span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; } .auto-nums b { font-size: 19px; }
+.auto-why { margin: 6px 0; padding-left: 18px; } .auto-why li { margin: 2px 0; }

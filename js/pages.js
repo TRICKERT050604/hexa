@@ -82,7 +82,7 @@ function goalsHome(t) {
     else if (p.wrongWay) { st = 'Moving away'; cls = 'under-t'; }
     else { st = 'Need more data'; cls = 'muted'; }
     const dl = g.deadline ? diffDays(g.deadline, t) : null;
-    return `<div class="hg"><div class="hg-top"><b>${esc(info.label.replace(' (est. 1RM)', ' 1RM'))}</b><span class="small ${cls}">${st}</span></div>
+    return `<div class="hg"><div class="hg-top"><b>${esc(info.label.replace(' (est. 1RM)', ' 1RM'))}</b>${p.reached ? '' : feasPill(goalFeasibility(g))}<span class="small ${cls}">${st}</span></div>
       <div class="bar"><i class="ok" style="width:${prog * 100}%"></i></div>
       <div class="hg-meta"><span>${p.current != null ? fmtN(p.current, 1) : '—'} → <b>${fmtN(g.target, 1)}</b> ${info.unit}</span>${dl != null ? `<span class="deadline-t">${dl < 0 ? `${-dl}d past deadline` : dl === 0 ? 'Deadline today' : `${dl}d left`}</span>` : ''}</div></div>`;
   }).join('');
@@ -173,7 +173,7 @@ PAGES.nutrition = () => {
       ${card('Rings', ringsBlock(d, 230) + waterBlock(d), { cls: 'c-rings' })}
       ${card('Add food', foodForm(), { cls: 'c-add' })}
       ${card('Food log', foodLogList(d), { cls: 'c-log' })}
-      ${card('Label totals & goals', `<p class="muted small">Set a goal for any label metric. Rings fill from the calorie, protein, carb and fat goals.</p>${nutrientTable(d)}`, { cls: 'c-tot' })}
+      ${card('Label totals & goals', `${autoTargetsCard()}<p class="muted small">Set a goal for any label metric. Rings fill from the calorie, protein, carb and fat goals.</p>${nutrientTable(d)}`, { cls: 'c-tot' })}
       ${card('Custom foods', customFoodsCard(), { cls: 'span-all c-custom' })}
       ${card('Calories — last 3 weeks', calorieHistory(d), { cls: 'span-all' })}
     </div></div>`;
@@ -251,7 +251,9 @@ A.addFood = () => {
 };
 A.delFood = el => { S.foods = S.foods.filter(f => f.id !== el.dataset.id); save(); render(); };
 C.foodServ = el => { const f = S.foods.find(x => x.id === el.dataset.id); if (f) { f.servings = num(el.value) || 0; save(); render(); } };
-C.nutGoal = el => { const v = num(el.value); if (v == null) delete S.nutritionGoals[el.dataset.k]; else S.nutritionGoals[el.dataset.k] = v; save(); render(); };
+C.nutGoal = el => {
+  if (S.nutritionAuto !== false && autoTargets() && ['calories', 'protein', 'carbs', 'fat'].includes(el.dataset.k)) { S.nutritionAuto = false; toast('Auto targets turned off — you’re setting your own now'); }
+  const v = num(el.value); if (v == null) delete S.nutritionGoals[el.dataset.k]; else S.nutritionGoals[el.dataset.k] = v; save(); render(); };
 function waterModal() {
   const d = nutDate(), oz = S.water[d] || 0, g = num(S.nutritionGoals.water) || 0;
   return `<div class="overlay" data-act="closeWater"><div class="modal water-pop" data-stop="1">
@@ -353,10 +355,13 @@ function goalRow(g) {
   else if (p.wrongWay) proj = '<span class="under-t">Trend is moving away from goal</span>';
   else if (p.tooFar) proj = '<span class="muted">More than 10 years at current pace</span>';
   else proj = '<span class="muted">Need more data points</span>';
-  return `<div class="goal"><div class="goal-top"><b>${esc(info.label)}</b><button class="x" data-act="delGoal" data-id="${g.id}">×</button></div>
+  const f = goalFeasibility(g);
+  return `<div class="goal"><div class="goal-top"><b>${esc(info.label)}</b>${p.reached ? '' : feasPill(f)}<button class="x" data-act="delGoal" data-id="${g.id}">×</button></div>
     <div class="goal-nums">${fmtN(p.current, 1)} → <b>${fmtN(g.target, 1)}</b> ${unit}${p.ratePerWeek ? ` <span class="muted small">· ${p.ratePerWeek > 0 ? '+' : ''}${p.ratePerWeek} ${unit}/wk</span>` : ''}</div>
     <div class="bar"><i class="ok" style="width:${prog * 100}%"></i></div>
-    <div class="goal-meta">${proj}${g.deadline ? `<span class="deadline-t">Deadline ${fmtDate(g.deadline, { month: 'short', day: 'numeric', year: 'numeric' })}</span>` : ''}</div></div>`;
+    <div class="goal-meta">${proj}${g.deadline ? `<span class="deadline-t">Deadline ${fmtDate(g.deadline, { month: 'short', day: 'numeric', year: 'numeric' })}</span>` : ''}</div>
+    ${!p.reached && f?.note ? `<p class="muted small feas-note">${esc(f.note)}</p>` : ''}
+    ${planGoal()?.id === g.id && S.nutritionAuto !== false ? `<p class="small feas-note">🍽 Your nutrition targets follow this goal: <b>${fmtN(S.nutritionGoals.calories)} kcal · ${fmtN(S.nutritionGoals.protein)} g protein</b> <button class="link" data-act="tab" data-tab="nutrition">See targets →</button></p>` : ''}</div>`;
 }
 function chartableMetrics() {
   const out = BODY_METRICS.map(m => m.key);
@@ -421,7 +426,7 @@ A.addGoal = () => {
   const ser = metricSeries(metric);
   S.goals.push({ id: uid(), metric, target, deadline, start: ser.length ? ser[ser.length - 1].value : null, created: today() });
   if (!S.ui.bodyChart.includes(metric)) S.ui.bodyChart.push(metric);
-  save(); render(); toast('Goal added');
+  save(); render(); const f = goalFeasibility(S.goals.at(-1)); toast(f?.level != null ? `Goal added · difficulty: ${f.label}` : 'Goal added');
 };
 A.delGoal = el => { if (!confirm('Delete this goal?')) return; S.goals = S.goals.filter(g => g.id !== el.dataset.id); save(); render(); };
 A.toggleChart = el => { const k = el.dataset.k; const a = S.ui.bodyChart; const i = a.indexOf(k); if (i >= 0) a.splice(i, 1); else a.push(k); save(); render(); };

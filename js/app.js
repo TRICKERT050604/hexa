@@ -6,6 +6,7 @@ const TABS = [['home', 'Home'], ['activity', 'Activity'], ['body', 'Body'], ['sl
 let lastRenderDay = today();
 
 function render() {
+  if (applyAutoTargets()) save();
   const tab = PAGES[S.ui.tab] ? S.ui.tab : 'home';
   document.body.classList.toggle('cyber', tab === 'activity' || tab === 'body'); applyTheme();
   document.getElementById('tabs').innerHTML = TABS.map(([k, l]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-tab="${k}">${l}</button>`).join('');
