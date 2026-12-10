@@ -157,7 +157,6 @@ function bodySVG() {
     e += sym(s => curve(T, [[1.6, s * 150], [1.88, s * 138], [2.12, s * 156]], def('back', 2))); // scapula
     e += sym(s => curve(T, [[1.88, s * 98], [2.2, s * 122], [2.6, s * 148], [2.95, s * 168]], def('back', 1))); // lat sweep
     e += sym(s => curve(T, [[2.5, s * 171], [3.15, s * 169]], def('back', 2), 'wf-def faint')); // erectors
-    e += sym(s => curve(T, [[3.42, s * 178], [3.58, s * 150], [3.56, s * 122]], def('legs', 1))); // glutes
     if (male) {
       e += sym(s => curve(T, [[1.72, s * 78], [1.98, s * 70], [2.2, s * 40], [2.14, s * 5]], def('chest', 0))); // pec
       e += sym(s => curve(T, [[1.42, s * 58], [1.6, s * 66], [1.76, s * 77]], def('chest', 1), 'wf-def faint')); // delto-pec groove
@@ -172,6 +171,13 @@ function bodySVG() {
     e += sym(s => curve(T, [[2.9, s * 46], [3.3, s * 32], [3.62, s * 8]], def('core', 2))); // V-line
     return e;
   } });
+  // glutes: two rounded shapes on the back of the hips (hidden from the front, visible from the side and back)
+  [-1, 1].forEach(s => {
+    const g = torsoAt(3.5), gx = hipW * (male ? 0.2 : 0.22), grx = hipW * (male ? 0.23 : 0.26), grz = hipW * (male ? 0.19 : 0.23);
+    const gz = g.z - g.rz + grz * 0.78;
+    const secs = [[3.18, 0.5, 0.45], [3.32, 0.85, 0.8], [3.5, 1, 1], [3.66, 0.95, 0.88], [3.78, 0.62, 0.5]].map(([u, fx, fz]) => ({ u, x: s * gx, z: gz, rx: grx * fx, rz: grz * fz }));
+    parts.push({ secs, top: 'round', bottom: 'chin', step: 9, mer: 8, bias: 0.05 });
+  });
   // head (+ ears, face, hair)
   const hair = wfHair(); const HD = headSecs;
   const hz = u => headAt(u).z, hrz = u => headAt(u).rz;
