@@ -24,7 +24,7 @@ function forecast(t) {
     const est = estimateWorkout(x.workout); const names = itemSummary(x.workout);
     o += `<div class="fore ${x.log ? 'done' : ''}">
       <div class="fore-top"><div><b>${esc(x.workout.name)}</b><span class="muted small">${names.length} item${names.length === 1 ? '' : 's'} · ~${est.minutes} min · ~${fmtN(est.kcal)} kcal</span></div>
-      ${x.log ? `<span class="pill ok">✓ Logged · ${fmtN(x.log.kcal)} kcal</span>` : `<button class="btn sm primary" data-act="quickLog" data-sched="${x.sched.id}" data-date="${x.date}">✓ Complete</button>`}</div>
+      ${x.log ? `<span class="pill ok">✓ Logged · ${fmtN(x.log.kcal)} kcal</span>` : `<div class="btns">${x.date === today() ? `<button class="btn sm primary" data-act="startLive" data-id="${x.workout.id}" data-sched="${x.sched.id}">▶ Start</button>` : ''}<button class="btn sm" data-act="quickLog" data-sched="${x.sched.id}" data-date="${x.date}">✓ Complete</button></div>`}</div>
       <div class="chips">${names.slice(0, 6).map(n => `<span class="chip">${esc(n)}</span>`).join('')}${names.length > 6 ? `<span class="chip">+${names.length - 6}</span>` : ''}</div></div>`;
   }
   for (const l of extra) o += `<div class="fore done"><div class="fore-top"><div><b>${esc(l.name)}</b><span class="muted small">${l.duration || ''}${l.duration ? ' min · ' : ''}${fmtN(l.kcal)} kcal</span></div><span class="pill ok">✓ Logged</span></div></div>`;

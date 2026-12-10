@@ -7,10 +7,11 @@ const itemName = it => it.type === 'strength' ? (EX[it.exId]?.name || it.exId) :
 
 PAGES.activity = () => {
   const sub = S.ui.actTab || 'overview';
+  if (sub === 'log' && isLive()) return liveScreen();
   const body = { overview: actOverview, builder: actBuilder, log: actLog, lifts: actLifts }[sub]();
   return `<div class="page cyber-page">
     <div class="page-head"><div><p class="eyebrow">// activity</p><h1>${{ overview: 'Stat spread', builder: 'Workout builder', log: S.draft ? 'Logging: ' + esc(S.draft.name) : 'Log a session', lifts: 'Lift tracker' }[sub]}</h1></div>
-      <div class="seg cy">${ACT_TABS.map(([k, l]) => `<button class="${sub === k ? 'on' : ''}" data-act="actTab" data-k="${k}">${l}${k === 'log' && S.draft ? ' •' : ''}</button>`).join('')}</div></div>
+      <div class="seg cy">${ACT_TABS.map(([k, l]) => `<button class="${sub === k ? 'on' : ''}" data-act="actTab" data-k="${k}">${l}${k === 'log' && S.draft ? (S.draft.live ? ' ● live' : ' •') : ''}</button>`).join('')}</div></div>
     ${body}</div>`;
 };
 A.actTab = el => { S.ui.actTab = el.dataset.k; save(); render(); };
@@ -73,7 +74,7 @@ function actBuilder() {
         <label class="fld"><span>Repeat</span><select id="sch-rep"><option value="none">Once</option><option value="weekly">Weekly</option></select></label>
         <button class="btn primary" data-act="scheduleW">Add to calendar</button></div>
         ${scheds.length ? `<div class="sched-list">${scheds.map(s => `<div class="sched-row"><span>${s.repeat === 'weekly' ? `Every ${DOW_FULL[dow(s.date)]} from ${fmtDate(s.date)}` : fmtDate(s.date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}</span><button class="x" data-act="unschedule" data-id="${s.id}">×</button></div>`).join('')}</div>` : ''}</div>
-      <div class="row-end"><button class="btn ghost danger" data-act="delWorkout">Delete workout</button><button class="btn" data-act="startDraft" data-id="${w.id}">Log this now</button></div></div>`;
+      <div class="row-end"><button class="btn ghost danger" data-act="delWorkout">Delete workout</button><button class="btn" data-act="startDraft" data-id="${w.id}">Log a past session</button><button class="btn primary" data-act="startLive" data-id="${w.id}">▶ Start workout</button></div></div>`;
   }
   return `<div class="grid builder-grid">${card('Workouts', `<div class="wk-list">${list}</div><button class="btn primary full" data-act="newWorkout">+ New workout</button>`, { cls: 'c-wlist' })}${card(w ? 'Edit workout' : '', editor, { cls: 'c-wedit' })}</div>`;
 }
@@ -148,8 +149,8 @@ A.finishDraft = () => {
 };
 I.draftMeta = el => { if (!S.draft) return; S.draft[el.dataset.f] = el.value; save(); if (el.dataset.f === 'duration') updateEstimates(); };
 I.setF = el => { const it = S.draft?.items[+el.dataset.i]; const s = it?.sets[+el.dataset.s]; if (!s) return; s[el.dataset.f] = el.value; save(); };
-A.addSet = el => { const it = S.draft?.items[+el.dataset.i]; if (!it) return; const last = it.sets[it.sets.length - 1] || { w: '', r: '' }; it.sets.push({ ...last }); save(); render(); };
-A.delSet = el => { const it = S.draft?.items[+el.dataset.i]; if (!it) return; it.sets.splice(+el.dataset.s, 1); save(); render(); };
+A.addSet = el => { const it = S.draft?.items[+el.dataset.i]; if (!it) return; const { w = '', r = '' } = it.sets[it.sets.length - 1] || {}; it.sets.push({ w, r, done: false }); save(); render(); };
+A.delSet = el => { const it = S.draft?.items[+el.dataset.i]; if (!it) return; it.sets.splice(+el.dataset.s, 1); if (isLive()) touchRest(); save(); render(); };
 
 function draftEditor() {
   const d = S.draft; const c = sessionCalc(d.items, num(d.duration));
@@ -177,13 +178,13 @@ function actLog() {
   if (S.draft) return draftEditor();
   const t = today(); const occ = occurrences(t, t);
   const todays = occ.map(o => `<div class="wk static"><div><b>${esc(o.workout.name)}</b><span>${o.log ? `Logged · ${fmtN(o.log.kcal)} kcal` : `${o.workout.items.length} items · scheduled today`}</span></div>
-    ${o.log ? '<span class="pill ok">✓ Done</span>' : `<div class="btns"><button class="btn sm primary" data-act="quickLog" data-sched="${o.sched.id}" data-date="${t}">✓ One-click complete</button><button class="btn sm" data-act="startDraft" data-id="${o.workout.id}" data-sched="${o.sched.id}" data-date="${t}">Edit &amp; log</button></div>`}</div>`).join('');
-  const all = S.workouts.map(w => `<div class="wk static"><div><b>${esc(w.name)}</b><span>${w.items.length} items</span></div><button class="btn sm" data-act="startDraft" data-id="${w.id}">Start</button></div>`).join('');
+    ${o.log ? '<span class="pill ok">✓ Done</span>' : `<div class="btns"><button class="btn sm primary" data-act="quickLog" data-sched="${o.sched.id}" data-date="${t}">✓ One-click complete</button><button class="btn sm" data-act="startLive" data-id="${o.workout.id}" data-sched="${o.sched.id}">▶ Start</button></div>`}</div>`).join('');
+  const all = S.workouts.map(w => `<div class="wk static"><div><b>${esc(w.name)}</b><span>${w.items.length} items</span></div><div class="btns"><button class="btn sm ghost" data-act="startDraft" data-id="${w.id}">Log past</button><button class="btn sm primary" data-act="startLive" data-id="${w.id}">▶ Start</button></div></div>`).join('');
   const qa = S.ui.quickAct ? ACT[S.ui.quickAct] : null;
   const recent = S.logs.slice().sort((a, b) => a.date === b.date ? b.t - a.t : a.date < b.date ? 1 : -1).slice(0, 15);
   return `<div class="grid log-grid">
     ${card('Scheduled today', todays || '<p class="muted">Nothing scheduled today.</p>', { cls: '' })}
-    ${card('Start a session', `${all || '<p class="muted">No workouts yet — build one in Builder.</p>'}<button class="btn ghost full" data-act="blankDraft">+ Freestyle session</button>`, { cls: '' })}
+    ${card('Start a session', `${all || '<p class="muted">No workouts yet — build one in Builder.</p>'}${isLive() ? `<button class="btn primary full" data-act="resumeLive">● Resume ${esc(S.draft.name)}</button>` : `<button class="btn ghost full" data-act="startLive">▶ Start an empty workout</button>`}<button class="btn ghost full" data-act="blankDraft">+ Log a past freestyle session</button>`, { cls: '' })}
     ${card('Quick cardio / sport', `${searchBox({ src: 'acts', pick: 'quickAct', ph: qa ? qa.name : 'Walking, pickleball, cycling…', cls: 'cy' })}
       ${qa ? `<div class="qa"><b>${esc(qa.name)}</b><div class="it-f">
         <label class="fld xs"><span>Minutes</span><input type="number" min="0" id="qa-min" value="${qa.type === 'sport' ? 60 : 30}"></label>
