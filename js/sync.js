@@ -158,9 +158,9 @@ if (typeof window !== 'undefined') {
       <div id="sync-state" class="sync-state"></div>`;
   };
   A.syncConnect = async () => {
-    const token = (document.getElementById('sync-token').value || '').trim(); const repo = (document.getElementById('sync-repo')?.value || SYNC_DEFAULT_REPO).trim();
+    const pasted = document.getElementById('sync-token').value || ''; const token = (pasted.match(/(github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,})/) || [])[1] || pasted.trim(); const repo = (document.getElementById('sync-repo')?.value || SYNC_DEFAULT_REPO).trim();
     const box = document.getElementById('sync-state'); const say = (m, cls = '') => { if (box) box.innerHTML = `<span class="sync-dot ${cls}"></span>${esc(m)}`; };
-    if (!/^(github_pat_|ghp_)\w{20,}$/.test(token)) { say('That doesn’t look like a GitHub access key (starts with github_pat_).', 'err'); return; }
+    if (!/^(github_pat_|gh[pousr]_)[A-Za-z0-9_]{20,}$/.test(token)) { say(`That doesn’t look like a GitHub access key — it should start with ghp_ or github_pat_ (got ${token.length} characters${token ? ', starting “' + token.slice(0, 4) + '…”' : ''}).`, 'err'); return; }
     say('Checking key…', 'busy');
     try {
       const res = await ghReq({ token, repo }, '');
@@ -172,7 +172,7 @@ if (typeof window !== 'undefined') {
       await syncNow(); const c = syncCfg();
       if (c?.err) { say(c.err, 'err'); return; }
       toast('Sync connected'); render();
-    } catch (e) { say(e.message || String(e), 'err'); }
+    } catch (e) { say(e instanceof TypeError ? 'Couldn’t reach GitHub — check your connection (or a content blocker) and try again.' : (e.message || String(e)), 'err'); }
   };
   A.syncManual = () => syncNow(true);
   A.syncCopyKey = async () => { try { await navigator.clipboard.writeText(syncCfg().token); toast('Access key copied — paste it on your other device'); } catch (e) { toast('Couldn’t copy — your browser blocked clipboard access'); } };
