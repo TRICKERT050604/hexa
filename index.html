@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Hexa</title>
+  <meta name="description" content="Nutrition, training, body, sleep and tasks tracker">
+  <meta name="theme-color" content="#f3f6f7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Hexa">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="css/styles.css?v=14">
+</head>
+<body>
+  <header class="top">
+    <div class="top-in">
+      <button class="brand" data-act="tab" data-tab="home" aria-label="Home"><img src="icons/icon.svg" alt=""><span>Hexa</span></button>
+      <nav id="tabs" class="tabs"></nav>
+      <span id="saved" class="saved">Autosave on</span>
+      <button class="gear" data-act="openSettings" aria-label="Settings" title="Settings">⚙</button>
+    </div>
+  </header>
+  <main id="main"></main>
+  <div id="modal"></div>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="js/data.js?v=14"></script>
+  <script src="js/core.js?v=14"></script>
+  <script src="js/viz.js?v=14"></script>
+  <script src="js/pages.js?v=14"></script>
+  <script src="js/insights.js?v=14"></script>
+  <script src="js/scanner.js?v=14"></script>
+  <script src="js/activity.js?v=14"></script>
+  <script src="js/app.js?v=14"></script>
+</body>
+</html>
