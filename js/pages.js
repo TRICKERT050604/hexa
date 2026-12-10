@@ -63,11 +63,39 @@ function weekStrip(t) {
   return o + `</div><div class="legend-mini"><span><i class="box b-sleep s-met"></i>Sleep</span><span><i class="box b-nut s-met"></i>Nutrition (±5%)</span><span><i class="box b-nut s-over"></i>Over</span><span><i class="box b-nut s-under"></i>Under</span><span><i class="box b-act s-met"></i>Activity</span></div>`;
 }
 
+function goalsHome(t) {
+  const goals = S.goals.map(g => {
+    const info = metricInfo(g.metric), p = projectGoal(g);
+    let prog = 0; if (p.current != null && p.start != null && p.target !== p.start) prog = clamp((p.current - p.start) / (p.target - p.start), 0, 1); if (p.reached) prog = 1;
+    let st, cls;
+    if (p.reached) { st = '✓ Reached'; cls = 'ok-t'; }
+    else if (p.current == null) { st = 'No data yet'; cls = 'muted'; }
+    else if (p.projected) { const late = g.deadline && p.projected > g.deadline; st = `${late ? 'Behind · ' : 'On pace · '}${fmtDate(p.projected, { month: 'short', day: 'numeric' })}`; cls = late ? 'over-t' : 'proj-t'; }
+    else if (p.wrongWay) { st = 'Moving away'; cls = 'under-t'; }
+    else { st = 'Need more data'; cls = 'muted'; }
+    const dl = g.deadline ? diffDays(g.deadline, t) : null;
+    return `<div class="hg"><div class="hg-top"><b>${esc(info.label.replace(' (est. 1RM)', ' 1RM'))}</b><span class="small ${cls}">${st}</span></div>
+      <div class="bar"><i class="ok" style="width:${prog * 100}%"></i></div>
+      <div class="hg-meta"><span>${p.current != null ? fmtN(p.current, 1) : '—'} → <b>${fmtN(g.target, 1)}</b> ${info.unit}</span>${dl != null ? `<span class="deadline-t">${dl < 0 ? `${-dl}d past deadline` : dl === 0 ? 'Deadline today' : `${dl}d left`}</span>` : ''}</div></div>`;
+  }).join('');
+  // upcoming deadlines: goal deadlines + projected finishes + task due dates (overdue and next 21 days)
+  const dls = [];
+  for (const g of S.goals) { const lab = metricInfo(g.metric).label.replace(' (est. 1RM)', ' 1RM'); if (g.deadline && !projectGoal(g).reached) dls.push({ d: g.deadline, ic: '⚑', cls: 'ev-deadline', txt: `${lab} → ${fmtN(g.target, 1)}` }); }
+  for (const x of S.tasks) if (!x.done && x.due && x.due <= addDays(t, 21)) dls.push({ d: x.due, ic: '•', cls: 'ev-task', txt: x.title, task: x.id });
+  const wi = weighInDue(t) || nextWeighIn(t); if (S.weighIn.enabled && wi && wi <= addDays(t, 7)) dls.push({ d: wi, ic: '⚖', cls: 'ev-weigh', txt: 'Weigh-in' });
+  dls.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
+  const when = d => { const n = diffDays(d, t); return n < 0 ? `<span class="late">${-n}d overdue</span>` : n === 0 ? '<b>Today</b>' : n === 1 ? 'Tomorrow' : n < 7 ? fmtDate(d, { weekday: 'short' }) : fmtDate(d, { month: 'short', day: 'numeric' }); };
+  const dlHTML = dls.slice(0, 7).map(x => `<div class="hd-row"><span class="hd-when">${when(x.d)}</span><span class="ev ${x.cls}">${x.ic}</span><span class="hd-txt">${esc(x.txt)}</span></div>`).join('');
+  return `<div class="hg-wrap"><div><h4 class="hg-h">Goals</h4>${goals || `<p class="muted small">No goals yet. ${goLink('body', 'Set weight, body-fat, strength or endurance goals')}</p>`}</div>
+    <div><h4 class="hg-h">Upcoming deadlines</h4>${dlHTML || '<p class="muted small">Nothing due in the next three weeks.</p>'}${dls.length > 7 ? `<p class="small">${goLink('tasks', `${dls.length - 7} more on the calendar`)}</p>` : ''}</div></div>`;
+}
+
 PAGES.home = () => {
   const t = today();
   return `<div class="page">
     <div class="page-head"><div><p class="eyebrow">${fmtDate(t, { weekday: 'long', month: 'long', day: 'numeric' })}</p><h1>${greet()}</h1></div></div>
     <div class="grid home-grid">
+      ${card('Goals & deadlines', goalsHome(t), { cls: 'span-all c-goals', right: goLink('body', 'Edit goals') })}
       ${card('Nutrition', ringsBlock(t), { cls: 'c-rings', right: goLink('nutrition', 'Log food') })}
       ${card("Today's activity", forecast(t), { cls: 'c-fore', right: goLink('activity', 'Workouts') })}
       ${card('Up next', top3(), { cls: 'c-todo', right: goLink('tasks', 'All tasks') })}
@@ -137,9 +165,65 @@ PAGES.nutrition = () => {
       ${card('Add food', foodForm(), { cls: 'c-add' })}
       ${card('Food log', foodLogList(d), { cls: 'c-log' })}
       ${card('Label totals & goals', `<p class="muted small">Set a goal for any label metric. Rings fill from the calorie, protein, carb and fat goals.</p>${nutrientTable(d)}`, { cls: 'c-tot' })}
+      ${card('Custom foods', customFoodsCard(), { cls: 'span-all c-custom' })}
       ${card('Calories — last 3 weeks', calorieHistory(d), { cls: 'span-all' })}
     </div></div>`;
 };
+/* ---------- Custom foods (homemade / recipes) ---------- */
+const QUICK_NUT = ['calories', 'protein', 'carbs', 'fat'];
+function customFoodsCard() {
+  const d = S.ui.customDraft || {}, batch = d.per === 'batch', editing = d.id && S.foodLibrary.some(f => f.id === d.id);
+  const v = k => esc(d[k] ?? '');
+  const nIn = n => `<label class="fld"><span>${n.key === 'calories' ? 'Calories' : n.label.replace('Total ', '')}</span><span class="nf-in"><input type="number" inputmode="decimal" min="0" step="any" name="${n.key}" value="${v(n.key)}" data-in="customDraft" placeholder="0"><em>${n.unit}</em></span></label>`;
+  const extra = NUTRIENTS.filter(n => !QUICK_NUT.includes(n.key));
+  const extraFilled = extra.some(n => d[n.key] !== undefined && d[n.key] !== '');
+  const list = S.foodLibrary.filter(f => f.custom).sort((a, b) => a.name.localeCompare(b.name));
+  const rows = list.map(f => `<div class="cf-row">
+      <div class="cf-name"><b>${esc(f.name)}</b><span class="muted small">${f.serving ? esc(f.serving) : '1 serving'}${f.batchServings ? ` · batch makes ${fmtN(f.batchServings, 1)}` : ''}</span></div>
+      <div class="cf-mac"><span><b>${fmtN(f.n.calories || 0)}</b> kcal</span><span>${fmtN(f.n.protein || 0, 1)}P</span><span>${fmtN(f.n.carbs || 0, 1)}C</span><span>${fmtN(f.n.fat || 0, 1)}F</span></div>
+      <div class="cf-act"><button class="btn sm primary" data-act="logCustom" data-id="${f.id}">+ Log</button><button class="btn sm ghost" data-act="editCustom" data-id="${f.id}">Edit</button><button class="x" data-act="delCustom" data-id="${f.id}" aria-label="Delete ${esc(f.name)}">×</button></div></div>`).join('');
+  return `<div class="cf-grid">
+    <div class="cf-form">
+      <h4>${editing ? 'Edit custom food' : 'New custom food'}</h4>
+      <div class="row2"><label class="fld grow"><span>Name</span><input name="name" value="${v('name')}" data-in="customDraft" placeholder="e.g. Mom's chili"></label>
+        <label class="fld"><span>Serving</span><input name="serving" value="${v('serving')}" data-in="customDraft" placeholder="1 bowl"></label></div>
+      <div class="cf-per"><span class="muted small">Numbers are for</span><div class="seg"><button class="${batch ? '' : 'on'}" data-act="customPer" data-v="serving">One serving</button><button class="${batch ? 'on' : ''}" data-act="customPer" data-v="batch">Whole batch</button></div>
+        ${batch ? `<label class="fld cf-bs"><span>Batch makes</span><span class="nf-in"><input type="number" inputmode="decimal" min="1" step="any" name="batchServings" value="${v('batchServings')}" data-in="customDraft" placeholder="6"><em>servings</em></span></label>` : ''}</div>
+      <div class="cf-quick">${QUICK_NUT.map(k => nIn(NUT[k])).join('')}</div>
+      <details class="cf-more" ${extraFilled ? 'open' : ''}><summary>Full nutrition label (optional)</summary><div class="cf-extra">${extra.map(nIn).join('')}</div></details>
+      ${batch ? `<p class="muted small">Enter the totals for everything in the pot — Hexa divides by the number of servings.</p>` : ''}
+      <div class="row-end">${editing || Object.keys(d).length ? '<button class="btn ghost" data-act="cancelCustom">' + (editing ? 'Cancel' : 'Clear') + '</button>' : ''}<button class="btn primary" data-act="saveCustom">${editing ? 'Save changes' : 'Save custom food'}</button></div>
+    </div>
+    <div class="cf-list"><h4>My custom foods <span class="muted">${list.length || ''}</span></h4>${rows || '<p class="muted small">Nothing saved yet. Homemade meals, recipes and anything without a barcode go here — they also show up in “Quick-fill from My Foods”.</p>'}</div>
+  </div>`;
+}
+I.customDraft = el => { S.ui.customDraft = S.ui.customDraft || {}; S.ui.customDraft[el.name] = el.value; save(); };
+A.customPer = el => { S.ui.customDraft = { ...(S.ui.customDraft || {}), per: el.dataset.v }; save(); render(); };
+A.cancelCustom = () => { S.ui.customDraft = null; save(); render(); };
+A.saveCustom = () => {
+  const d = S.ui.customDraft || {}, name = (d.name || '').trim();
+  if (!name) { toast('Give it a name first'); document.querySelector('[data-in=customDraft][name=name]')?.focus(); return; }
+  const batch = d.per === 'batch', div = batch ? num(d.batchServings) : 1;
+  if (batch && !(div > 0)) { toast('How many servings does the batch make?'); document.querySelector('[name=batchServings]')?.focus(); return; }
+  const n = {}; NUTRIENTS.forEach(x => { const v = num(d[x.key]); if (v != null) n[x.key] = Math.round(v / div * 10) / 10; });
+  if (n.calories == null && n.protein == null && n.carbs == null && n.fat == null) { toast('Add at least calories or one macro'); return; }
+  const entry = { name, serving: (d.serving || '').trim(), n, custom: true, batchServings: batch ? div : null };
+  const ex = (d.id && S.foodLibrary.find(f => f.id === d.id)) || S.foodLibrary.find(f => f.custom && f.name.toLowerCase() === name.toLowerCase());
+  if (ex) Object.assign(ex, entry); else S.foodLibrary.push({ id: uid(), code: null, ...entry });
+  S.ui.customDraft = null; save(); render(); toast(`${ex ? 'Updated' : 'Saved'} ${name}${batch ? ` · ${fmtN(n.calories || 0)} kcal per serving` : ''}`);
+};
+A.editCustom = el => {
+  const f = S.foodLibrary.find(x => x.id === el.dataset.id); if (!f) return;
+  S.ui.customDraft = { id: f.id, name: f.name, serving: f.serving, per: 'serving', ...Object.fromEntries(Object.entries(f.n).map(([k, v]) => [k, String(v)])) };
+  save(); render(); document.querySelector('.c-custom')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+A.delCustom = el => { const f = S.foodLibrary.find(x => x.id === el.dataset.id); if (!f || !confirm(`Delete “${f.name}” from your custom foods? Entries already in your food log stay.`)) return; S.foodLibrary = S.foodLibrary.filter(x => x.id !== f.id); if (S.ui.customDraft?.id === f.id) S.ui.customDraft = null; save(); render(); };
+A.logCustom = el => {
+  const f = S.foodLibrary.find(x => x.id === el.dataset.id); if (!f) return;
+  S.foods.push({ id: uid(), date: nutDate(), name: f.name, serving: f.serving || '', servings: 1, n: { ...f.n }, t: Date.now() });
+  save(); render(); toast(`Logged ${f.name} — change servings in the food log`);
+};
+
 A.nutShift = el => { S.ui.nutDate = addDays(nutDate(), +el.dataset.n); save(); render(); };
 A.nutToday = () => { S.ui.nutDate = null; save(); render(); };
 C.nutDate = el => { if (el.value) { S.ui.nutDate = el.value; save(); render(); } };

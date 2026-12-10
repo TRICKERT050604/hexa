@@ -7,7 +7,7 @@ let lastRenderDay = today();
 
 function render() {
   const tab = PAGES[S.ui.tab] ? S.ui.tab : 'home';
-  document.body.classList.toggle('cyber', tab === 'activity' || tab === 'body');
+  document.body.classList.toggle('cyber', tab === 'activity' || tab === 'body'); applyTheme();
   document.getElementById('tabs').innerHTML = TABS.map(([k, l]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-tab="${k}">${l}</button>`).join('');
   CHARTS = [];
   try { document.getElementById('main').innerHTML = PAGES[tab](); hydrateCharts(); }
@@ -35,7 +35,7 @@ function searchSource(src) {
   if (src === 'catalog') return CATALOG;
   if (src === 'acts') return CATALOG.filter(c => c.type !== 'strength');
   if (src === 'strength') { const logged = new Set(liftsWithHistory()); return CATALOG.filter(c => c.type === 'strength').map(c => ({ ...c, boost: logged.has(c.id) ? 3 : 0, sub: c.sub + (logged.has(c.id) ? ' · logged' : '') })); }
-  if (src === 'foods') return S.foodLibrary.map(f => ({ id: f.id, name: f.name, type: 'food', sub: `${fmtN(f.n.calories || 0)} kcal · ${fmtN(f.n.protein || 0)}P ${fmtN(f.n.carbs || 0)}C ${fmtN(f.n.fat || 0)}F${f.serving ? ' · ' + f.serving : ''}` }));
+  if (src === 'foods') return S.foodLibrary.map(f => ({ id: f.id, name: f.name, type: 'food', sub: `${f.custom ? 'Custom · ' : ''}${fmtN(f.n.calories || 0)} kcal · ${fmtN(f.n.protein || 0)}P ${fmtN(f.n.carbs || 0)}C ${fmtN(f.n.fat || 0)}F${f.serving ? ' · ' + f.serving : ''}` }));
   return [];
 }
 function suggestFor(box, q) {
@@ -65,11 +65,24 @@ function settingsModal() {
     <div class="row-end"><button class="btn primary" data-act="saveProfile">${first ? 'Get started' : 'Save profile'}</button></div>
     ${syncSettingsHTML(first)}
     ${first ? '' : `
+    <hr><h4>Appearance</h4>
+    <div class="theme-row"><div class="seg">${[['system', 'Match device'], ['light', 'Light'], ['dark', 'Dark']].map(([k, l]) => `<button class="${(S.ui.theme || 'system') === k ? 'on' : ''}" data-act="setTheme" data-v="${k}">${l}</button>`).join('')}</div>
+      <span class="muted small">Activity and Body keep their green-on-black look in every mode.</span></div>
     <hr><h4>Your data</h4>
     <p class="muted small">Everything autosaves on this device${syncCfg() ? ' and syncs to your private GitHub repository (which also keeps a history of every save)' : ''}. Export a backup file now and then as an extra safety net.</p>
     <div class="btn-row"><button class="btn" data-act="exportData">⇩ Export backup</button><label class="btn">⇧ Import backup<input type="file" accept="application/json,.json" data-ch="importData" hidden></label><button class="btn ghost danger" data-act="resetData">Erase everything</button></div>`}
   </div></div>`;
 }
+/* ---------- theme (per device; not synced) ---------- */
+const darkMQ = window.matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() {
+  const pref = S.ui.theme || 'system', dark = pref === 'dark' || (pref === 'system' && darkMQ.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  const cyber = document.body.classList.contains('cyber');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', cyber ? '#080c0b' : dark ? '#0f1517' : '#f3f6f7');
+}
+darkMQ.addEventListener?.('change', applyTheme);
+A.setTheme = el => { S.ui.theme = el.dataset.v; save(); applyTheme(); render(); };
 A.openSettings = () => { S.ui.settings = true; render(); };
 A.closeSettings = (el, e) => { if (e && e.target.closest('[data-stop]') && !e.target.closest('.x')) return; S.ui.settings = false; render(); };
 A.saveProfile = () => {
