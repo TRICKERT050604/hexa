@@ -3,6 +3,7 @@
    Shell: routing, events, search, settings, backup, sample data
    ============================================================ */
 const TABS = [['home', 'Home'], ['activity', 'Workouts'], ['stats', 'Stats'], ['body', 'Body'], ['sleep', 'Sleep'], ['nutrition', 'Nutrition'], ['tasks', 'Tasks']];
+const APP_VERSION = (document.querySelector('script[src*="app.js"]')?.src.match(/v=(\d+)/) || [])[1] || '?';
 let lastRenderDay = today();
 
 function render() {
@@ -81,6 +82,7 @@ function settingsModal() {
     </div>
     <div class="row-end"><button class="btn primary" data-act="saveProfile">${first ? 'Get started' : 'Save profile'}</button></div>
     ${syncSettingsHTML(first)}
+    ${first ? '' : `<p class="muted small app-ver">Hexa version ${APP_VERSION}</p>`}
     ${first ? '' : `
     <hr><h4>Appearance</h4>
     <div class="theme-row"><div class="seg">${[['system', 'Match device'], ['light', 'Light'], ['dark', 'Dark']].map(([k, l]) => `<button class="${(S.ui.theme || 'system') === k ? 'on' : ''}" data-act="setTheme" data-v="${k}">${l}</button>`).join('')}</div>
@@ -154,5 +156,9 @@ render();
 paintSyncStatus(); syncNow();
 // Offline support + installable app (needs https or localhost)
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) {
-  navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW registration failed', e));
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+  }).catch(e => console.warn('SW registration failed', e));
+  // a new version took over: reload once so every file is from the same version
+  let reloaded = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloaded || isLive()) return; reloaded = true; location.reload(); });
 }

@@ -31,7 +31,9 @@ function ringsBlock(date, size = 210) {
     const tag = goal == null ? '' : diff > goal * 0.05 ? `<span class="tag over">+${fmtN(diff)} over</span>` : diff < -goal * 0.05 ? `<span class="tag under">${fmtN(-diff)} left</span>` : `<span class="tag ok">on target</span>`;
     return `<div class="rl"><i class="dot r-${d.cls}"></i><div><b>${d.label}</b><span>${fmtN(v)} / ${goal ? fmtN(goal) : '—'} ${d.unit}</span></div>${tag}</div>`;
   }).join('');
-  const src = g._auto ? `<button class="link small ring-src" data-act="tab" data-tab="nutrition">◎ Targets set from your ${esc(metricInfo(autoNow().goal.metric).label.toLowerCase())} goal</button>` : '';
+  const blocked = !g._auto && S.nutritionAuto !== false && S.goals.some(x => x.metric === 'weight' || x.metric === 'bodyFat');
+  const src = g._auto ? `<button class="link small ring-src" data-act="tab" data-tab="nutrition">◎ Targets set from your ${esc(metricInfo(autoNow().goal.metric).label.toLowerCase())} goal</button>`
+    : blocked ? `<div class="ring-src warn small"><b>Not using your goal yet:</b> ${autoBlockers().join(' ')}</div>` : '';
   return `<div class="rings-wrap">${ringsSVG(t, size)}<div class="ring-legend">${legend}${src}</div></div>`;
 }
 

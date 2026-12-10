@@ -817,3 +817,5 @@ input[type=date], input[type=time] { min-width: 0; max-width: 100%; }
 .tab-dot { position: absolute; top: 4px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: #3b9bf0; box-shadow: 0 0 0 2px var(--soft); }
 body.cyber .tab-dot { background: #6cb6ee; }
 .ring-src { margin-top: 6px; text-align: left; font-size: 12px; }
+.ring-src.warn { color: #c26a12; line-height: 1.4; } :root[data-theme=dark] .ring-src.warn { color: #f2c88a; }
+.app-ver { margin-top: 14px; text-align: center; }
