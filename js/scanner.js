@@ -4,11 +4,12 @@
    Nutrition-label scanner (photo → on-device OCR → label fields)
    Libraries load only when a scanner is opened.
    ============================================================ */
-const SCAN = { active: false, qr: null };
+const SCAN = { active: false, stream: null, loop: 0 };
 const LIBS = {
-  qr: 'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js',
+  bd: 'https://cdn.jsdelivr.net/npm/barcode-detector@3.2.5/dist/iife/ponyfill.js', // ZXing-C++ (WebAssembly) behind the BarcodeDetector API
   ocr: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',
 };
+const FOOD_FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'];
 const loaded = {};
 function loadScript(src) {
   return loaded[src] || (loaded[src] = new Promise((res, rej) => {
@@ -17,40 +18,103 @@ function loadScript(src) {
 }
 const scanStatus = (msg, cls = '') => { const el = document.getElementById('scan-status'); if (el) { el.textContent = msg; el.className = 'scan-status ' + cls; } };
 
+let detectorP = null;
+function getDetector() {
+  return detectorP || (detectorP = (async () => {
+    await loadScript(LIBS.bd); // ZXing in WebAssembly — same results on iPhone, Android and desktop (built-in detectors vary and can hang)
+    return new BarcodeDetectionAPI.BarcodeDetector({ formats: FOOD_FORMATS });
+  })().catch(e => { detectorP = null; throw e; }));
+}
+
 function scanShell(title, body) {
   return `<div class="overlay"><div class="modal scan" data-stop="1"><div class="card-h"><h3>${title}</h3><button class="x" data-act="closeScan" aria-label="Close">×</button></div>${body}</div></div>`;
 }
-async function closeScanner() {
-  if (SCAN.qr) { try { await SCAN.qr.stop(); } catch (e) { /* not running */ } try { SCAN.qr.clear(); } catch (e) { } SCAN.qr = null; }
-  SCAN.active = false; document.getElementById('modal').innerHTML = ''; render();
-}
+function stopCamera() { SCAN.loop++; if (SCAN.stream) { SCAN.stream.getTracks().forEach(t => t.stop()); SCAN.stream = null; } }
+async function closeScanner() { stopCamera(); SCAN.active = false; document.getElementById('modal').innerHTML = ''; render(); }
 A.closeScan = () => closeScanner();
+document.addEventListener('visibilitychange', () => { if (document.hidden && SCAN.stream) { stopCamera(); scanStatus('Camera paused — tap “Restart camera”.', 'warn'); } });
 
 /* ---------- barcode ---------- */
 A.scanBarcode = async () => {
   SCAN.active = true;
   document.getElementById('modal').innerHTML = scanShell('Scan barcode', `
-    <div id="scan-reader" class="scan-reader"></div><div id="scan-file-tmp" hidden></div>
+    <div class="scan-reader" id="scan-reader"><video id="scan-video" playsinline muted autoplay></video><div class="scan-guide"><i></i></div></div>
     <p id="scan-status" class="scan-status">Starting camera…</p>
+    <p class="muted small scan-tip">Fit the barcode inside the box, about 5–8 in away so it can focus. Tilt slightly if there’s glare.</p>
     <div class="add-row"><input id="scan-code" inputmode="numeric" placeholder="…or type the barcode digits" data-enter="lookupCode"><button class="btn" data-act="lookupCode">Look up</button></div>
-    <label class="btn ghost full">Scan from a photo instead<input type="file" accept="image/*" data-ch="scanPhoto" hidden></label>
+    <div class="btn-row"><label class="btn ghost">Scan from a photo<input type="file" accept="image/*" data-ch="scanPhoto" hidden></label><button class="btn ghost" data-act="restartCam">Restart camera</button></div>
     <p class="muted small">Looks the product up in Open Food Facts (only the barcode number is sent). Foods you've saved with a barcode work offline.</p>`);
-  try {
-    await loadScript(LIBS.qr);
-    const F = Html5QrcodeSupportedFormats;
-    SCAN.qr = new Html5Qrcode('scan-reader', { formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128], experimentalFeatures: { useBarCodeDetectorIfSupported: true }, verbose: false });
-    await SCAN.qr.start({ facingMode: 'environment' }, { fps: 12, qrbox: (w, h) => ({ width: Math.floor(Math.min(w * 0.85, 320)), height: Math.floor(Math.min(h * 0.5, 150)) }) },
-      code => { if (!SCAN.busy) { SCAN.busy = true; lookupBarcode(code).finally(() => { SCAN.busy = false; }); } }, () => {});
-    scanStatus('Point the camera at the barcode.');
-  } catch (e) {
-    scanStatus(`Camera unavailable (${e.message || e}). Type the digits or use a photo — on iPhone the camera needs the HTTPS version of the app.`, 'warn');
-  }
+  startCamera();
 };
-A.lookupCode = () => { const v = (document.getElementById('scan-code').value || '').replace(/\D/g, ''); if (v.length < 6) { scanStatus('That doesn’t look like a barcode.', 'warn'); return; } lookupBarcode(v); };
+A.restartCam = () => startCamera();
+async function startCamera() {
+  stopCamera(); const my = SCAN.loop;
+  const video = document.getElementById('scan-video'); if (!video) return;
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('this browser has no camera access');
+    const want = { width: { ideal: 1920 }, height: { ideal: 1080 } };
+    let [det, stream] = await Promise.all([getDetector(), navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, ...want } })]);
+    // iPhone Pro models: the "Triple"/"Dual Wide" back camera switches to the macro lens up close, so barcodes stay sharp
+    try {
+      const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+      const best = cams.find(d => /back (triple|dual wide) camera/i.test(d.label)) || cams.find(d => /back dual camera/i.test(d.label));
+      const cur = stream.getVideoTracks()[0]?.getSettings().deviceId;
+      if (best && best.deviceId !== cur) { stream.getTracks().forEach(t => t.stop()); stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { deviceId: { exact: best.deviceId }, ...want } }); }
+    } catch (e) { if (!stream.active) stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, ...want } }); }
+    if (my !== SCAN.loop || !SCAN.active) { stream.getTracks().forEach(t => t.stop()); return; }
+    SCAN.stream = stream; video.srcObject = stream; await video.play().catch(() => { });
+    const track = stream.getVideoTracks()[0];
+    try { const caps = track.getCapabilities?.() || {}; const adv = []; if (caps.focusMode?.includes('continuous')) adv.push({ focusMode: 'continuous' }); if (adv.length) await track.applyConstraints({ advanced: adv }); } catch (e) { }
+    scanStatus('Point the camera at the barcode.');
+    scanLoop(det, video, my);
+  } catch (e) {
+    const denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
+    scanStatus(denied ? 'Camera access is blocked. On iPhone: Settings → Safari → Camera → Allow (or Ask), then reopen Hexa. You can still scan from a photo or type the digits.' : `Camera unavailable (${e.message || e}). Scan from a photo or type the digits.`, 'warn');
+  }
+}
+// contrast boost around the mean brightness, in grayscale (rescues blurry / dim frames)
+function boostContrast(img, k) {
+  const d = img.data; let sum = 0, cnt = 0; for (let i = 0; i < d.length; i += 16) { sum += (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8; cnt++; } const mean = sum / cnt;
+  for (let i = 0; i < d.length; i += 4) { const y = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8; const v = (y - mean) * k + 128; d[i] = d[i + 1] = d[i + 2] = v < 0 ? 0 : v > 255 ? 255 : v; }
+  return img;
+}
+// each pass tries a different crop/contrast; ~10 tries a second covers them all twice a second
+const SCAN_PASSES = [{ band: true, k: 0 }, { band: true, k: 2.2 }, { band: true, k: 3 }, { band: true, k: 1.6 }, { band: false, k: 2.2 }];
+async function scanLoop(det, video, my) {
+  const cv = document.createElement('canvas'), ctx = cv.getContext('2d', { willReadFrequently: true }); let n = 0, last = '', hits = 0;
+  while (my === SCAN.loop && SCAN.active) {
+    if (video.readyState >= 2 && video.videoWidth) {
+      const pass = SCAN_PASSES[n++ % SCAN_PASSES.length], W = video.videoWidth, H = video.videoHeight;
+      const sw = pass.band ? Math.round(W * 0.8) : W, sh = pass.band ? Math.round(H * 0.45) : H, sx = (W - sw) / 2, sy = (H - sh) / 2;
+      cv.width = sw; cv.height = sh; ctx.drawImage(video, sx, sy, sw, sh, 0, 0, sw, sh);
+      try {
+        let img = ctx.getImageData(0, 0, sw, sh); if (pass.k) img = boostContrast(img, pass.k);
+        const codes = await det.detect(img);
+        const c = codes.find(x => FOOD_FORMATS.includes(x.format) && /^\d{6,14}$/.test(x.rawValue)) || codes[0];
+        if (c) {
+          hits = c.rawValue === last ? hits + 1 : 1; last = c.rawValue;
+          const sure = /^ean_|^upc_/.test(c.format) || hits >= 2; // retail codes carry a checksum; others need two matching reads
+          if (sure) { stopCamera(); if (navigator.vibrate) navigator.vibrate(60); scanStatus(`Got ${c.rawValue}`, 'ok'); await lookupBarcode(c.rawValue); return; }
+        }
+      } catch (e) { console.warn('detect failed', e); }
+      if (n === 60 && my === SCAN.loop) scanStatus('Still looking… hold steady, move back a little so it can focus, and avoid glare.');
+    }
+    await new Promise(r => setTimeout(r, 40));
+  }
+}
+A.lookupCode = () => { const v = (document.getElementById('scan-code').value || '').replace(/\D/g, ''); if (v.length < 6) { scanStatus('That doesn’t look like a barcode.', 'warn'); return; } stopCamera(); lookupBarcode(v); };
 C.scanPhoto = async el => {
-  const f = el.files[0]; if (!f) return; scanStatus('Reading barcode from photo…');
-  try { await loadScript(LIBS.qr); const q = new Html5Qrcode('scan-file-tmp'); const code = await q.scanFile(f, false); q.clear(); lookupBarcode(code); }
-  catch (e) { scanStatus('No barcode found in that photo. Try closer and straight-on.', 'warn'); }
+  const f = el.files[0]; if (!f) return; stopCamera(); scanStatus('Reading barcode from photo…');
+  try {
+    const det = await getDetector(); let codes = await det.detect(f);
+    if (!codes.length) { // try contrast-boosted versions of the photo, scaled to ~1600px
+      const bmp = await createImageBitmap(f); const sc = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)); const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * sc); cv.height = Math.round(bmp.height * sc);
+      const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0, cv.width, cv.height);
+      for (const k of [0, 2.2, 3, 1.6]) { let img = g.getImageData(0, 0, cv.width, cv.height); if (k) img = boostContrast(img, k); codes = await det.detect(img); if (codes.length) break; }
+    }
+    const c = codes.find(x => /^\d{6,14}$/.test(x.rawValue)) || codes[0];
+    if (!c) throw new Error('none'); lookupBarcode(c.rawValue);
+  } catch (e) { scanStatus('No barcode found in that photo. Get closer so the barcode fills most of the picture, straight-on and in focus.', 'warn'); }
 };
 function offToNutrients(n) {
   const per = n['energy-kcal_serving'] != null || n['proteins_serving'] != null ? 'serving' : '100g';
