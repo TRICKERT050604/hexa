@@ -682,3 +682,16 @@ input[type=date], input[type=time] { min-width: 0; max-width: 100%; }
   .task-due { order: 3; margin-left: 32px; flex: 0 1 150px; width: auto; max-width: none; min-height: 32px; }
   .sub-tog { order: 4; margin-left: auto; } .task-row > .x { order: 5; }
 }
+/* barcode: pick between interpretations */
+.choice { display: grid; gap: 8px; margin: 12px 0; }
+.choice-b { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); font-size: 14px; }
+.choice-b.rec { border-color: var(--mint); box-shadow: 0 0 0 2px color-mix(in srgb, var(--mint) 25%, transparent); }
+.choice-b:hover { border-color: var(--mint); }
+/* label results: editable */
+.label-res input { padding: 6px 8px; font-size: 14px; text-align: right; }
+.label-res td:first-child { font-size: 13.5px; }
+.label-res .lr-note { display: block; font-size: 11.5px; color: var(--muted); }
+.label-res tr.lr-check td:first-child { color: #c26a12; } .label-res tr.lr-check .lr-note { color: #c26a12; font-weight: 600; }
+.label-res tr.lr-check input { border-color: #f2b766; background: color-mix(in srgb, #f2b766 10%, var(--card)); }
+.notice.warn { background: #fff1e0; color: #8a4a0c; }
+:root[data-theme=dark] .notice { color: #9fd0f2; } :root[data-theme=dark] .notice.warn { background: #3a2a12; color: #f2c88a; }
