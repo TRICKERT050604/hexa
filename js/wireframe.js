@@ -1,6 +1,6 @@
 /* =========================================================
    Wireframe body — a rotatable 3D model.
-   Every part (legs, torso, head, arms, hands, hair) is a stack of
+   Every part (legs, torso, head, arms, hands) is a stack of
    horizontal elliptical cross-sections in inches: {u, x, z, rx, rz}
    (u = height in "head units" from the crown, x = left/right, z = front/back).
    Widths come from your tape measurements; depth from typical body ratios.
@@ -8,8 +8,6 @@
    parts painted back-to-front, muscle-definition lines live on the surface
    (so back muscles appear when you turn it around).
    ========================================================= */
-const WF_HAIR = [['bald', 'Bald'], ['buzz', 'Buzz'], ['crew', 'Crew'], ['quiff', 'Quiff'], ['curly', 'Curly'], ['long', 'Long'], ['bun', 'Bun'], ['mohawk', 'Mohawk']];
-const wfHair = () => S.profile.hair || (S.profile.sex === 'female' ? 'long' : 'crew');
 const RAD = Math.PI / 180;
 
 function wfStrength() {
@@ -69,8 +67,17 @@ function bodySVG() {
        [5.75, calfW * 1.02, 0.95, -0.4], [6.0, calfW * 0.97, 0.95, -0.4], [6.45, calfW * 0.74, 0.9, -0.2], [6.9, ankleW * 1.05, 0.8, 0], [7.08, ankleW, 0.85, -0.1], [7.3, ankleW * 1.15, 1.6, 0.6]]
     : [[3.4, hipW / 2, 0.9, -0.4], [3.55, hipW / 2, 0.95, -0.4], [3.75, lerp(hipW / 2, thighW, 0.5), 0.95, -0.2], [3.95, thighW, 0.95, 0], [4.6, thighW * 0.83, 0.95, 0.1], [5.2, kneeW * 1.08, 0.88, 0.2], [5.45, kneeW, 0.9, 0.1],
        [5.9, calfW, 0.95, -0.35], [6.45, calfW * 0.76, 0.9, -0.2], [6.9, ankleW * 1.05, 0.8, 0], [7.08, ankleW, 0.85, -0.1], [7.3, ankleW * 1.15, 1.6, 0.6]];
-  const legSecs = s => [...bulge(legT.map(([u, w, r, z]) => ({ u, x: s * interp(legX, u), z, rx: w / 2, rz: w / 2 * r })), [[3.4, 0.9], [3.55, 1], [3.75, 0.55], [3.95, 0]]),
-    { u: 7.43, x: s * interp(legX, 7.43), z: footL * 0.5 - 1.6, rx: footW / 2, rz: footL / 2 }, { u: 7.5, x: s * interp(legX, 7.5), z: footL * 0.5 - 1.6, rx: footW * 0.49, rz: footL * 0.49 }];
+  const legSecs = s => {
+    // top of each leg = that half of the torso's hip cross-section, so torso and thighs share one outline from every angle
+    const top = [3.3, 3.55].map(u => { const T = torsoAt(u); return { u, x: s * T.rx / 2, z: T.z, rx: T.rx / 2, rz: T.rz }; });
+    const h = top[1], th = legT.find(r => r[0] === 3.95), tRz = th[1] / 2 * th[2];
+    // where the glutes fold into the thigh: the front stays nearly straight, the back tucks in faster
+    const f = lerp(h.z + h.rz, th[3] + tRz, 0.35), b = lerp(h.z - h.rz, th[3] - tRz, 0.62);
+    const fold = { u: 3.75, x: s * lerp(h.rx, interp(legX, 3.95), 0.6), z: (f + b) / 2, rx: lerp(h.rx, th[1] / 2, 0.6), rz: (f - b) / 2 };
+    const rest = legT.filter(r => r[0] >= 3.95).map(([u, w, r, z]) => ({ u, x: s * interp(legX, u), z, rx: w / 2, rz: w / 2 * r }));
+    const feet = [{ u: 7.43, x: s * interp(legX, 7.43), z: footL * 0.5 - 1.6, rx: footW / 2, rz: footL / 2 }, { u: 7.5, x: s * interp(legX, 7.5), z: footL * 0.5 - 1.6, rx: footW * 0.49, rz: footL * 0.49 }];
+    return [...top, fold, ...rest, ...feet];
+  };
 
   // arms (hang in the frontal plane, slight forward swing at the hands)
   const x0 = shoulderW / 2 - deltW / 2;
@@ -175,70 +182,14 @@ function bodySVG() {
     e += sym(s => curve(T, [[2.9, s * 46], [3.3, s * 32], [3.62, s * 8]], def('core', 2))); // V-line
     return e;
   } });
-  // head (+ ears, face, hair)
-  const hair = wfHair(); const HD = headSecs;
-  const hz = u => headAt(u).z, hrz = u => headAt(u).rz;
-  const capSecs = (k, bottomU, back = 0) => headSecs.filter(s => s.u <= bottomU).concat(bottomU > 0.62 ? [] : [{ ...headAt(bottomU), u: bottomU }])
-    .map(s => ({ ...s, rx: s.rx * k, rz: s.rz * k, z: s.z - back * headW }));
-  if (['crew', 'quiff', 'curly', 'long', 'bun'].includes(hair)) {
-    const k = { crew: 1.06, quiff: 1.06, curly: 1.17, long: 1.08, bun: 1.05 }[hair];
-    parts.push({ secs: capSecs(k, hair === 'curly' ? 0.5 : 0.42, 0.02), top: 'round', step: 9, mer: 12, bias: 0, cls: 'hairpart', rel: 'head', relOff: -0.001 });
-  }
-  if (hair === 'long') {
-    const tz = u => u < 0.85 ? hz(0.6) - hrz(0.6) * 0.75 : torsoAt(u).z - torsoAt(u).rz * 0.92 - 0.35;
-    const sheet = [[0.3, 0.52], [0.7, 0.6], [1.1, 0.68], [1.6, 0.6], [2.1, 0.48], [2.35, 0.38]].map(([u, f]) => ({ u, x: 0, z: u < 0.7 ? hz(u) - hrz(u) * 0.55 : tz(u), rx: headW * f, rz: u < 0.7 ? hrz(u) * 0.5 : 0.55 }));
-    parts.push({ secs: sheet, bottom: 'round', step: 11, mer: 14, bias: -0.2, cls: 'hairpart' });
-  }
-  if (hair === 'bun') {
-    const bz = hz(0.2) - hrz(0.2) * 1.08, r = headW * 0.17;
-    const bun = [[-0.02, 0.55], [0.06, 0.95], [0.14, 1], [0.22, 0.95], [0.3, 0.55]].map(([u, f]) => ({ u, x: 0, z: bz, rx: r * f, rz: r * f }));
-    parts.push({ secs: bun, top: 'round', bottom: 'round', step: 6, mer: 8, bias: 0.15, cls: 'hairpart' });
-  }
-  parts.push({ name: 'head', secs: HD, top: 'round', bottom: 'chin', step: 9, mer: 10, bias: 0.1, extra: () => {
-    let e = curve(HD, [[0.43, 0, 1], [0.56, 0, 1.08], [0.64, 0, 1.13], [0.67, 0, 1.03]], 0.75); // nose
-    e += sym(s => curve(HD, [[0.475, s * 12], [0.455, s * 24], [0.475, s * 36]], 0.7)); // eyes
-    e += curve(HD, [[0.8, -14], [0.81, 0], [0.8, 14]], 0.55); // mouth
-    return e;
-  }, after: () => hairStrands() });
+  // head (+ ears)
+  const HD = headSecs; const hz = u => headAt(u).z;
+  parts.push({ name: 'head', secs: HD, top: 'round', bottom: 'chin', step: 9, mer: 10, bias: 0.1 });
   [-1, 1].forEach(s => { // ears
     const ex = headAt(0.5).rx * 0.98, ez = hz(0.5) - headW * 0.04;
     const ear = [[0.4, 0.5], [0.45, 1], [0.56, 1], [0.63, 0.6]].map(([u, f]) => ({ u, x: s * ex, z: ez, rx: headW * 0.07 * f, rz: headW * 0.16 * f }));
     parts.push({ secs: ear, top: 'round', bottom: 'round', step: 99, mer: 0, bias: 0.11 });
   });
-  if (hair === 'quiff') {
-    const qz = hz(0.1) + hrz(0.1) * 0.42;
-    const q = [[-0.17, 0.2, 0.16], [-0.09, 0.36, 0.3], [0.02, 0.4, 0.32], [0.16, 0.3, 0.22]].map(([u, fx, fz]) => ({ u, x: 0, z: qz, rx: headW * fx, rz: headW * fz }));
-    parts.push({ secs: q, top: 'round', step: 7, mer: 10, bias: 0.12, cls: 'hairpart' });
-  }
-  if (hair === 'mohawk') {
-    const m = [[-0.38, 0.5, 0.1], [-0.2, 0.85, 0], [0.0, 1.05, -0.05], [0.14, 0.95, -0.25]].map(([u, fz, sh]) => ({ u, x: 0, z: hz(Math.max(u, 0)) + sh * headW, rx: headW * 0.075, rz: hrz(Math.max(u, 0)) * fz }));
-    parts.push({ secs: m, top: 'round', step: 6, mer: 4, bias: 0.12, cls: 'hairpart' });
-  }
-  function hairStrands() {
-    if (hair === 'bald') return '';
-    const front = { buzz: 0.22, crew: 0.2, quiff: 0.2, curly: 0.17, long: 0.19, bun: 0.2, mohawk: 0.22 }[hair];
-    const nape = hair === 'long' ? 0.95 : hair === 'bun' ? 0.7 : 0.8;
-    const limit = ph => { const a = Math.abs(((ph + 540) % 360) - 180) / 180; return a < 0.5 ? lerp(front, 0.4, a * 2) : lerp(0.4, nape, (a - 0.5) * 2); };
-    let o = '';
-    if (hair === 'curly') {
-      for (let u = 0.02; u < 0.62; u += 0.07) for (let ph = -180; ph < 180; ph += 18 + u * 20) {
-        if (u > limit(ph)) continue; const p = surf(HD, u, ph + (u * 140) % 18, 1.16); if (p.vis > -0.05) o += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(X(headW) * 0.04).toFixed(1)}" class="wf-hair curl" style="opacity:${clamp(0.25 + p.vis, 0, 0.9).toFixed(2)}"/>`;
-      }
-      return o;
-    }
-    const lift = hair === 'buzz' || hair === 'mohawk' ? 1.02 : 1.06, cls = hair === 'buzz' || hair === 'mohawk' ? 'wf-hair buzz' : 'wf-hair';
-    const step = hair === 'buzz' || hair === 'mohawk' ? 10 : 12;
-    for (let ph = -180; ph < 180; ph += step) {
-      if (hair === 'mohawk' && Math.abs(ph) < 14) continue;
-      const lim = limit(ph); const sweep = hair === 'quiff' ? 0 : hair === 'long' || hair === 'bun' ? 0 : ph > 0 ? 6 : -6;
-      o += curve(HD, [[0.0, ph * 0.4, lift], [lim * 0.4, ph * 0.85 + sweep, lift], [lim, ph + sweep, lift]], 0.85, cls, lift);
-    }
-    for (const u of [0.06, 0.16, 0.28]) { // hair contour rings, only where there is hair
-      const pts = []; for (let ph = -180; ph <= 180; ph += 15) if (u < limit(ph)) pts.push([u, ph, lift]); else if (pts.length) break;
-      if (pts.length > 2) o += curve(HD, pts, 0.35, 'wf-hair faint', lift);
-    }
-    return o;
-  }
   // arms + hands
   [-1, 1].forEach(s => {
     const A = armSecs(s, armT), Hh = armSecs(s, handT);
@@ -347,15 +298,13 @@ function wfOutline(st, top, bottom, crotch) {
   return d + ' Z';
 }
 
-/* ---------- controls: drag to rotate, snap views, spin, hairstyles ---------- */
+/* ---------- controls: drag to rotate, snap views, spin ---------- */
 function wfControls() {
   const a = (((S.ui.wfAngle || 0) % 360) + 360) % 360; const near = v => Math.min(Math.abs(a - v), 360 - Math.abs(a - v)) < 3;
-  const hair = wfHair();
   return `<div class="wf-ctl">
     <div class="seg sm">${[[0, 'Front'], [90, 'Side'], [180, 'Back']].map(([v, l]) => `<button class="${near(v) && !WF_SPIN ? 'on' : ''}" data-act="wfView" data-a="${v}">${l}</button>`).join('')}
       <button class="${WF_SPIN ? 'on' : ''}" data-act="wfSpin">${WF_SPIN ? '❚❚ Stop' : '⟳ Spin'}</button></div>
-    <span class="muted small">Drag the body to rotate</span></div>
-    <div class="wf-hairs"><span class="muted small">Hair</span>${WF_HAIR.map(([k, l]) => `<button class="chip ${hair === k ? 'on' : ''}" data-act="wfHair" data-h="${k}">${l}</button>`).join('')}</div>`;
+    <span class="muted small">Drag the body to rotate</span></div>`;
 }
 let WF_SPIN = false, WF_RAF = 0, WF_DRAG = null;
 function wfRedraw() {
@@ -378,15 +327,15 @@ function wfSpinLoop() {
 }
 A.wfView = el => wfAnimateTo(+el.dataset.a);
 A.wfSpin = () => { WF_SPIN = !WF_SPIN; if (WF_SPIN) wfSpinLoop(); else save(); wfRedraw(); };
-A.wfHair = el => { S.profile.hair = el.dataset.h; save(); wfRedraw(); };
 document.addEventListener('pointerdown', e => {
   const wrap = e.target.closest('.wf-wrap'); if (!wrap || e.button > 0) return;
   WF_SPIN = false; WF_DRAG = { x: e.clientX, a: S.ui.wfAngle || 0, id: e.pointerId, moved: false }; wrap.classList.add('dragging');
 });
 document.addEventListener('pointermove', e => {
   if (!WF_DRAG || e.pointerId !== WF_DRAG.id) return;
+  if (e.pointerType === 'mouse' && e.buttons === 0) return wfEnd(e); // released outside the window
   const dx = e.clientX - WF_DRAG.x; if (Math.abs(dx) > 3) WF_DRAG.moved = true;
   S.ui.wfAngle = WF_DRAG.a - dx * 0.9; wfQueue();
 });
-const wfEnd = e => { if (!WF_DRAG || (e.pointerId != null && e.pointerId !== WF_DRAG.id)) return; WF_DRAG = null; document.querySelector('.wf-wrap')?.classList.remove('dragging'); S.ui.wfAngle = ((S.ui.wfAngle % 360) + 360) % 360; save(); wfRedraw(); };
+function wfEnd(e) { if (!WF_DRAG || (e.pointerId != null && e.pointerId !== WF_DRAG.id)) return; WF_DRAG = null; document.querySelector('.wf-wrap')?.classList.remove('dragging'); S.ui.wfAngle = ((S.ui.wfAngle % 360) + 360) % 360; save(); wfRedraw(); }
 document.addEventListener('pointerup', wfEnd); document.addEventListener('pointercancel', wfEnd);
