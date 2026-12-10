@@ -54,7 +54,10 @@ function bodySVG() {
        [1.75, Math.max(chestW * 1.14, acro * 0.95), 0.66, 0.06], [2.02, Math.max(chestW * 1.04, latsW), 0.7, 0.08], [2.45, lerp(back, waistW, 0.55), 0.72, 0.03], [2.95, waistW, 0.76, 0.02], [3.3, hipW * 0.97, 0.78, -0.04], [3.55, hipW, 0.72, -0.03]]
     : [[0.85, neckW, 0.95, 0], [1.12, neckW * 1.04, 0.9, -0.05], [1.3, lerp(neckW, acro, 0.55), 0.58, -0.1], [1.45, acro, 0.52, -0.05], [1.7, Math.max(chestW * 1.06, acro * 0.92), 0.72, 0.12],
        [2.05, Math.max(chestW, latsW * 0.97), 0.74, 0.14], [2.5, lerp(back, waistW, 0.45), 0.7, 0.03], [2.95, waistW, 0.7, 0.02], [3.3, hipW * 0.95, 0.78, -0.06], [3.55, hipW, 0.72, -0.04]];
-  const torsoSecs = torsoT.map(([u, w, r, f]) => ({ u, x: 0, z: f * w / 2, rx: w / 2, rz: w / 2 * r }));
+  // glutes: the back of the hips and tops of the thighs push backward (front stays put)
+  const glute = hipW * (male ? 0.1 : 0.14);
+  const bulge = (secs, prof) => secs.map(s => { const b = glute * interp(prof, s.u); return b ? { ...s, z: s.z - b / 2, rz: s.rz + b / 2 } : s; });
+  const torsoSecs = bulge(torsoT.map(([u, w, r, f]) => ({ u, x: 0, z: f * w / 2, rx: w / 2, rz: w / 2 * r })), [[2.95, 0], [3.3, 0.75], [3.55, 1]]);
   const torsoAt = u => secAt(torsoSecs, u);
 
   // legs
@@ -62,11 +65,11 @@ function bodySVG() {
   const legX = [[3.4, hipW / 4], [3.55, hipW / 4], [3.95, thighC], [4.6, lerp(thighC, kneeC, 0.55)], [5.45, kneeC], [5.9, calfC], [6.5, lerp(calfC, ankleC, 0.6)], [7.05, ankleC], [7.5, ankleC + 0.55]];
   // [u, width, depth ratio, z offset inches]
   const legT = male
-    ? [[3.4, hipW / 2, 0.9, -0.3], [3.55, hipW / 2, 0.95, -0.3], [3.95, thighW * 1.03, 0.95, 0], [4.3, thighW * 0.97, 0.95, 0.1], [4.75, thighW * 0.82, 0.95, 0.15], [5.2, kneeW * 1.1, 0.88, 0.2], [5.45, kneeW, 0.9, 0.1],
+    ? [[3.4, hipW / 2, 0.9, -0.3], [3.55, hipW / 2, 0.95, -0.3], [3.75, lerp(hipW / 2, thighW * 1.03, 0.5), 0.95, -0.15], [3.95, thighW * 1.03, 0.95, 0], [4.3, thighW * 0.97, 0.95, 0.1], [4.75, thighW * 0.82, 0.95, 0.15], [5.2, kneeW * 1.1, 0.88, 0.2], [5.45, kneeW, 0.9, 0.1],
        [5.75, calfW * 1.02, 0.95, -0.4], [6.0, calfW * 0.97, 0.95, -0.4], [6.45, calfW * 0.74, 0.9, -0.2], [6.9, ankleW * 1.05, 0.8, 0], [7.08, ankleW, 0.85, -0.1], [7.3, ankleW * 1.15, 1.6, 0.6]]
-    : [[3.4, hipW / 2, 0.9, -0.4], [3.55, hipW / 2, 0.95, -0.4], [3.95, thighW, 0.95, 0], [4.6, thighW * 0.83, 0.95, 0.1], [5.2, kneeW * 1.08, 0.88, 0.2], [5.45, kneeW, 0.9, 0.1],
+    : [[3.4, hipW / 2, 0.9, -0.4], [3.55, hipW / 2, 0.95, -0.4], [3.75, lerp(hipW / 2, thighW, 0.5), 0.95, -0.2], [3.95, thighW, 0.95, 0], [4.6, thighW * 0.83, 0.95, 0.1], [5.2, kneeW * 1.08, 0.88, 0.2], [5.45, kneeW, 0.9, 0.1],
        [5.9, calfW, 0.95, -0.35], [6.45, calfW * 0.76, 0.9, -0.2], [6.9, ankleW * 1.05, 0.8, 0], [7.08, ankleW, 0.85, -0.1], [7.3, ankleW * 1.15, 1.6, 0.6]];
-  const legSecs = s => [...legT.map(([u, w, r, z]) => ({ u, x: s * interp(legX, u), z, rx: w / 2, rz: w / 2 * r })),
+  const legSecs = s => [...bulge(legT.map(([u, w, r, z]) => ({ u, x: s * interp(legX, u), z, rx: w / 2, rz: w / 2 * r })), [[3.4, 0.9], [3.55, 1], [3.75, 0.55], [3.95, 0]]),
     { u: 7.43, x: s * interp(legX, 7.43), z: footL * 0.5 - 1.6, rx: footW / 2, rz: footL / 2 }, { u: 7.5, x: s * interp(legX, 7.5), z: footL * 0.5 - 1.6, rx: footW * 0.49, rz: footL * 0.49 }];
 
   // arms (hang in the frontal plane, slight forward swing at the hands)
@@ -132,7 +135,7 @@ function bodySVG() {
   // legs
   [-1, 1].forEach(s => {
     const secs = legSecs(s);
-    parts.push({ secs, step: 12, mer: 8, bias: -1.5, extra: () => {
+    parts.push({ secs, step: 12, mer: 8, bias: -1.5, openTop: true, extra: () => {
       let e = curve(secs, [[5.25, -20], [5.21, 0], [5.25, 20], [5.4, 18], [5.43, 0], [5.4, -18], [5.25, -20]], def('legs', 0)); // kneecap
       e += curve(secs, [[3.9, s * 35], [4.5, s * 18], [5.08, -s * 5]], def('legs', 1)); // quad (rectus / vastus lateralis)
       e += curve(secs, [[4.45, -s * 42], [4.85, -s * 45], [5.12, -s * 30], [5.12, -s * 6]], def('legs', 2)); // teardrop
@@ -147,9 +150,10 @@ function bodySVG() {
     } });
   });
   // torso + neck
-  parts.push({ secs: torsoSecs, bottom: 'v', crotch: X(hu * 0.2), mer: male ? 14 : 16, bias: 0, extra: () => {
+  parts.push({ secs: torsoSecs, softBottom: true, bottom: 'v', crotch: X(hu * 0.2), mer: male ? 14 : 16, bias: 0, extra: () => {
     const T = torsoSecs; let e = '';
     e += curve(T, [[1.0, 180], [3.25, 180]], def('back', 0)); // spine
+    e += curve(T, [[3.32, 180], [3.6, 180]], def('legs', 0) * 0.6, 'wf-def faint'); // glute cleft
     e += sym(s => curve(T, [[1.27, s * 6], [1.33, s * 28], [1.38, s * 52]], def('traps', 0))); // clavicle
     e += sym(s => curve(T, [[0.98, s * 140], [1.25, s * 112], [1.45, s * 98]], def('traps', 1))); // upper trap edge (back)
     e += sym(s => curve(T, [[1.4, s * 128], [1.85, s * 152], [2.32, s * 180]], def('traps', 1))); // lower trap V
@@ -171,13 +175,6 @@ function bodySVG() {
     e += sym(s => curve(T, [[2.9, s * 46], [3.3, s * 32], [3.62, s * 8]], def('core', 2))); // V-line
     return e;
   } });
-  // glutes: two rounded shapes on the back of the hips (hidden from the front, visible from the side and back)
-  [-1, 1].forEach(s => {
-    const g = torsoAt(3.5), gx = hipW * (male ? 0.2 : 0.22), grx = hipW * (male ? 0.23 : 0.26), grz = hipW * (male ? 0.19 : 0.23);
-    const gz = g.z - g.rz + grz * 0.78;
-    const secs = [[3.18, 0.5, 0.45], [3.32, 0.85, 0.8], [3.5, 1, 1], [3.66, 0.95, 0.88], [3.78, 0.62, 0.5]].map(([u, fx, fz]) => ({ u, x: s * gx, z: gz, rx: grx * fx, rz: grz * fz }));
-    parts.push({ secs, top: 'round', bottom: 'chin', step: 9, mer: 8, bias: 0.05 });
-  });
   // head (+ ears, face, hair)
   const hair = wfHair(); const HD = headSecs;
   const hz = u => headAt(u).z, hrz = u => headAt(u).rz;
@@ -285,7 +282,7 @@ function bodySVG() {
       }
     }
     if (p.mer) rings += meridians(p.secs, p.mer);
-    o += `<g class="${p.cls ? 'wf-' + p.cls : ''}"><clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" class="wf-fill"/><g clip-path="url(#${id})">${rings}${p.extra ? p.extra() : ''}</g><path d="${d}" class="wf-edge"/>${p.after ? p.after() : ''}</g>`;
+    o += `<g class="${p.cls ? 'wf-' + p.cls : ''}"><clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" class="wf-fill"/><g clip-path="url(#${id})">${rings}${p.extra ? p.extra() : ''}</g>${p.softBottom ? wfSoftEdge(st, d, p.top) : `<path d="${p.openTop ? d.replace(/ Z$/, '') : d}" class="wf-edge"/>`}${p.after ? p.after() : ''}</g>`;
   }
 
   // ---- callouts (follow the figure as it turns) ----
@@ -328,6 +325,14 @@ function secAt(secs, u) {
     if (u <= b.u) { const t = (u - a.u) / (b.u - a.u || 1); return { u, x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, rx: a.rx + (b.rx - a.rx) * t, rz: a.rz + (b.rz - a.rz) * t }; }
   }
   return last;
+}
+// sides drawn bright, the bottom (crotch / hip line) only faintly, so the torso blends into the legs
+function wfSoftEdge(st, d, top) {
+  const L = st.map(s => [s.x - s.w / 2, s.y]), R = st.map(s => [s.x + s.w / 2, s.y]), t = st[0];
+  let sides = `M${P(L[L.length - 1])}` + curveSegs(L.slice().reverse());
+  sides += top === 'round' ? ` Q${P([t.x, t.y - t.w * 0.42])} ${P(R[0])}` : ` L${P(R[0])}`;
+  sides += curveSegs(R);
+  return `<path d="${d}" class="wf-edge soft"/><path d="${sides}" class="wf-edge"/>`;
 }
 function wfOutline(st, top, bottom, crotch) {
   const L = st.map(s => [s.x - s.w / 2, s.y]), R = st.map(s => [s.x + s.w / 2, s.y]).reverse();

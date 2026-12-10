@@ -841,3 +841,4 @@ body.cyber .tab-dot { background: #6cb6ee; }
 .wf-floor { fill: none; stroke: var(--neon); stroke-width: .6; opacity: .25; stroke-dasharray: 3 3; }
 .wf-hairpart .wf-ring, .wf-hairpart .wf-mer { opacity: .32; }
 .wf-hair.curl { fill: var(--card); }
+.wf-edge.soft { opacity: .3; filter: none; stroke-width: .9; }
