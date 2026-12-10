@@ -7,7 +7,7 @@ const STORE_KEY = 'hexa.v1';
 function defaultState() {
   return {
     version: 1,
-    profile: { set: false, sex: 'male', age: 25, heightIn: 70, weightLb: 180 },
+    profile: { set: false, sex: 'male', age: 22, heightIn: 74, weightLb: 180 },
     foods: [],            // {id,date,name,serving,servings,n:{...per serving},t}
     foodLibrary: [],      // {id,name,serving,n}
     water: {},            // date -> oz
