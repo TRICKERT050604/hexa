@@ -13,7 +13,7 @@ function render() {
   try { document.getElementById('main').innerHTML = PAGES[tab](); hydrateCharts(); }
   catch (e) { console.error(e); document.getElementById('main').innerHTML = `<div class="page"><div class="card"><h3>Something broke rendering this page</h3><pre class="small">${esc(e.stack || e)}</pre></div></div>`; }
   document.getElementById('livebar').innerHTML = liveBarHTML(); document.body.classList.toggle('is-live', isLive());
-  if (!SCAN.active) document.getElementById('modal').innerHTML = S.ui.settings || !S.profile.set ? settingsModal() : S.ui.finishLive && isLive() ? finishModal() : S.ui.feedback ? feedbackModal() : '';
+  if (!SCAN.active) document.getElementById('modal').innerHTML = S.ui.settings || !S.profile.set ? settingsModal() : S.ui.finishLive && isLive() ? finishModal() : S.ui.waterPop && S.ui.tab === 'nutrition' ? waterModal() : S.ui.feedback ? feedbackModal() : '';
   lastRenderDay = today();
 }
 A.tab = el => { S.ui.tab = el.dataset.tab; save(); render(); window.scrollTo(0, 0); };

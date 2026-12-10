@@ -544,7 +544,10 @@ body.cyber .tip b { font-family: var(--mono); font-size: 13px; }
 .link.strong { font-size: 14px; font-weight: 700; color: var(--ink); }
 
 /* ============ Scanner ============ */
-.scan-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 4px; }
+.scan-btns { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 4px; }
+@media (max-width: 520px) { .scan-btns { grid-template-columns: 1fr 1fr; } .scan-btns .water-btn { grid-column: 1 / -1; } }
+.modal.water-pop { width: min(420px, 100%); }
+.w-chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 0 4px; }
 .modal.scan { width: min(520px, 100%); }
 .scan-reader { width: 100%; min-height: 220px; background: #0a110e; border-radius: 14px; overflow: hidden; margin-bottom: 10px; }
 .scan-reader video { width: 100% !important; height: auto !important; display: block; }

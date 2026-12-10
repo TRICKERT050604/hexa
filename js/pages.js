@@ -120,7 +120,7 @@ function foodForm() {
   const v = k => esc(d[k] ?? '');
   const field = n => `<label class="nf ${n.sub ? 'sub' + n.sub : ''} ${n.main ? 'main' : ''}"><span>${n.label}</span><span class="nf-in"><input type="number" inputmode="decimal" min="0" step="any" name="${n.key}" value="${v(n.key)}" data-in="foodDraft" placeholder="0"><em>${n.unit}</em></span></label>`;
   return `<div class="food-form">
-    <div class="scan-btns"><button class="btn" data-act="scanBarcode">▥ Scan barcode</button><button class="btn" data-act="scanLabel">▤ Scan nutrition label</button></div>
+    <div class="scan-btns"><button class="btn" data-act="scanBarcode">▥ Scan barcode</button><button class="btn" data-act="scanLabel">▤ Scan nutrition label</button><button class="btn water-btn" data-act="openWater">💧 Add water</button></div>
     <div class="ff-top">${searchBox({ src: 'foods', pick: 'food', ph: 'Quick-fill from My Foods…' })}</div>
     <div class="row2"><label class="fld grow"><span>Food</span><input name="name" value="${v('name')}" data-in="foodDraft" placeholder="e.g. Greek yogurt"></label>
       <label class="fld"><span>Serving size</span><input name="serving" value="${v('serving')}" data-in="foodDraft" placeholder="1 cup (227g)"></label>
@@ -252,6 +252,24 @@ A.addFood = () => {
 A.delFood = el => { S.foods = S.foods.filter(f => f.id !== el.dataset.id); save(); render(); };
 C.foodServ = el => { const f = S.foods.find(x => x.id === el.dataset.id); if (f) { f.servings = num(el.value) || 0; save(); render(); } };
 C.nutGoal = el => { const v = num(el.value); if (v == null) delete S.nutritionGoals[el.dataset.k]; else S.nutritionGoals[el.dataset.k] = v; save(); render(); };
+function waterModal() {
+  const d = nutDate(), oz = S.water[d] || 0, g = num(S.nutritionGoals.water) || 0;
+  return `<div class="overlay" data-act="closeWater"><div class="modal water-pop" data-stop="1">
+    <div class="card-h"><h3>💧 Add water</h3><button class="x" data-act="closeWater" aria-label="Close">×</button></div>
+    <p class="muted small">${d === today() ? 'Today' : fmtDate(d)}: <b>${fmtN(oz)}</b>${g ? ` / ${fmtN(g)}` : ''} oz so far</p>
+    <label class="fld"><span>Ounces</span><span class="nf-in"><input id="water-oz" type="number" inputmode="decimal" min="0" step="any" placeholder="16" data-enter="addWaterPop"><em>oz</em></span></label>
+    <div class="w-chips">${[8, 12, 16, 20, 24, 32].map(v => `<button class="btn sm" data-act="waterChip" data-oz="${v}">${v} oz</button>`).join('')}</div>
+    <div class="row-end"><button class="btn ghost" data-act="closeWater">Cancel</button><button class="btn primary" data-act="addWaterPop">Add water</button></div>
+  </div></div>`;
+}
+A.openWater = () => { S.ui.waterPop = true; render(); setTimeout(() => document.getElementById('water-oz')?.focus(), 50); };
+A.closeWater = (el, e) => { if (e && e.target.closest('[data-stop]') && !e.target.closest('[data-act=closeWater]')) return; S.ui.waterPop = false; render(); };
+A.waterChip = el => { const i = document.getElementById('water-oz'); if (i) { i.value = el.dataset.oz; i.focus(); } };
+A.addWaterPop = () => {
+  const v = num(document.getElementById('water-oz')?.value); if (!(v > 0)) { toast('Enter ounces'); return; }
+  const d = nutDate(); S.water[d] = r1((S.water[d] || 0) + v); S.ui.waterPop = false; save(); render();
+  toast(`💧 +${fmtN(v, 1)} oz · ${fmtN(S.water[d])} oz ${d === today() ? 'today' : 'on ' + fmtDate(d)}`);
+};
 A.water = el => { const d = nutDate(); S.water[d] = Math.max(0, r1((S.water[d] || 0) + +el.dataset.oz)); save(); render(); };
 
 /* ======================= SLEEP ======================= */
