@@ -26,14 +26,15 @@ function workoutInsights() {
   // 1. progression earned
   const ready = lifts.map(id => ({ id, r: recommend(id) })).filter(x => x.r.up);
   if (ready.length) out.push({ tone: 'up', icon: '▲', title: `${plural(ready.length, 'lift')} ready to move up`,
-    text: ready.slice(0, 4).map(x => `${EX[x.id].name} → ${fmtN(x.r.w, 1)} × ${x.r.r}`).join(' · ') + (ready.length > 4 ? ' …' : '') });
+    text: ready.slice(0, 2).map(x => `${EX[x.id].name} → ${fmtN(x.r.w, 1)} × ${x.r.r}`).join(' · ') + (ready.length > 2 ? ` +${ready.length - 2} more` : ''),
+    list: ready.map(x => `<b>${esc(EX[x.id].name)}</b> → ${fmtN(x.r.w, 1)} lb × ${x.r.r}`) });
   // 2. stalled lifts
   const stalled = lifts.filter(id => {
     const h = exerciseHistory(id); if (h.length < 4) return false;
     const prevBest = Math.max(...h.slice(0, -3).map(x => x.e1rm));
     return Math.max(...h.slice(-3).map(x => x.e1rm)) <= prevBest * 1.005;
   });
-  if (stalled.length) out.push({ tone: 'warn', icon: '■', title: `Stalled: ${stalled.slice(0, 3).map(id => EX[id].name).join(', ')}`,
+  if (stalled.length) out.push({ tone: 'warn', icon: '■', title: `Stalled: ${stalled.slice(0, 3).map(id => EX[id].name).join(', ')}${stalled.length > 3 ? ` +${stalled.length - 3}` : ''}`, list: stalled.length > 3 ? [...stalled.map(id => `<b>${esc(EX[id].name)}</b>`), 'No est. 1RM gain in 3 sessions. Try a ~10% deload for a week, add a set, or switch the rep range.'] : null,
     text: 'No est. 1RM gain in 3 sessions. Try a ~10% deload for a week, add a set, or switch the rep range.' });
   // 3. rated difficulty trend
   const rated = S.logs.filter(l => l.rpe).sort((a, b) => a.date < b.date ? -1 : 1).slice(-3);
@@ -104,8 +105,8 @@ function homeInsights() {
 
   const T = groups['To-do'];
   const overdue = S.tasks.filter(x => !x.done && x.due && x.due < t), dueToday = S.tasks.filter(x => !x.done && x.due === t);
-  if (overdue.length) T.push({ tone: 'warn', icon: '!', title: `${plural(overdue.length, 'task')} overdue`, text: overdue.slice(0, 3).map(x => x.title).join(' · '), tab: 'tasks' });
-  if (dueToday.length) T.push({ tone: 'info', icon: '•', title: `${plural(dueToday.length, 'task')} due today`, text: dueToday.slice(0, 3).map(x => x.title).join(' · '), tab: 'tasks' });
+  if (overdue.length) T.push({ tone: 'warn', icon: '!', title: `${plural(overdue.length, 'task')} overdue`, text: overdue.slice(0, 3).map(x => x.title).join(' · '), list: overdue.length > 3 ? overdue.map(x => esc(x.title)) : null, tab: 'tasks' });
+  if (dueToday.length) T.push({ tone: 'info', icon: '•', title: `${plural(dueToday.length, 'task')} due today`, text: dueToday.slice(0, 3).map(x => x.title).join(' · '), list: dueToday.length > 3 ? dueToday.map(x => esc(x.title)) : null, tab: 'tasks' });
   const wi = weighInDue(t); if (wi) T.push({ tone: 'info', icon: '⚖', title: 'Weigh-in due', text: 'Weight, waist and neck — body fat calculates itself.', tab: 'body' });
   const occ = occurrences(t, t).filter(o => !o.log); if (occ.length) T.push({ tone: 'info', icon: '◆', title: `${occ.map(o => o.workout.name).join(', ')} today`, text: 'Hit ✓ Complete when you’re done.' });
   if (!T.length) T.push({ tone: 'up', icon: '✓', title: 'Nothing overdue', text: 'To-do list is under control.' });
@@ -114,8 +115,13 @@ function homeInsights() {
 
 function tipsHTML(list) {
   if (!list.length) return '<p class="muted small">Nothing to flag right now.</p>';
-  return `<div class="tips">${list.map(x => `<div class="tip t-${x.tone}"><i>${x.icon}</i><div><b>${esc(x.title)}</b><span>${esc(x.text)}</span>${x.tab ? `<button class="link" data-act="tab" data-tab="${x.tab}">Open →</button>` : ''}</div></div>`).join('')}</div>`;
+  const open = S.ui.openTips || [];
+  return `<div class="tips">${list.map(x => { const k = esc(x.title), on = open.includes(x.title);
+    return `<div class="tip t-${x.tone} ${on ? 'open' : ''}" data-act="tipToggle" data-k="${k}" role="button" aria-expanded="${on}"><i>${x.icon}</i><div>
+      <b>${esc(x.title)}</b>${on && x.list?.length ? `<ul class="tip-list">${x.list.map(l => `<li>${l}</li>`).join('')}</ul>` : `<span class="tip-txt">${esc(x.text)}</span>`}
+      ${x.tab ? `<button class="link" data-act="tab" data-tab="${x.tab}">Open →</button>` : ''}</div><em class="tip-chev">${on ? '▴' : '▾'}</em></div>`; }).join('')}</div>`;
 }
+A.tipToggle = el => { const k = el.dataset.k, a = S.ui.openTips = S.ui.openTips || []; const i = a.indexOf(k); if (i >= 0) a.splice(i, 1); else a.push(k); save(); render(); };
 function homeTipsHTML() {
   const g = homeInsights();
   return `<div class="tip-cols">${Object.entries(g).filter(([, l]) => l.length).map(([k, l]) => `<div class="tip-col"><h4>${k}</h4>${tipsHTML(l)}</div>`).join('')}</div>`;
