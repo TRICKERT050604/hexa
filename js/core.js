@@ -54,8 +54,9 @@ function save() {
     if (el) {
       el.classList.add('on'); el.textContent = 'Saved';
       clearTimeout(saveFlashTimer);
-      saveFlashTimer = setTimeout(() => { el.classList.remove('on'); el.textContent = 'Autosave on'; }, 1200);
+      saveFlashTimer = setTimeout(() => { el.classList.remove('on'); el.textContent = typeof syncLabel === 'function' ? syncLabel() : 'Autosave on'; }, 1200);
     }
+    if (typeof syncSoon === 'function') syncSoon();
   } catch (e) { console.error('Save failed', e); alert('Could not save — browser storage may be full or blocked. Export a backup from Settings.'); }
 }
 

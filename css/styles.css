@@ -573,3 +573,12 @@ main { padding-bottom: calc(80px + env(safe-area-inset-bottom)); padding-left: m
   .nut-tbl input.mini { width: 54px; padding: 6px 5px; }
   .card:has(> .nut-tbl), .card-b:has(> .nut-tbl) { overflow-x: auto; }
 }
+
+/* ============ Sync ============ */
+.sync-state { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 6px 0 10px; min-height: 18px; overflow-wrap: anywhere; }
+.sync-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--muted); }
+.sync-dot.ok { background: var(--mint-d); } .sync-dot.err { background: #e5484d; } .sync-dot.busy { background: var(--baby-d); animation: syncp 1s infinite alternate; }
+@keyframes syncp { to { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .sync-dot.busy { animation: none; } }
+.sync-steps { padding-left: 18px; margin: 6px 0 10px; color: var(--muted); } .sync-steps li { margin-bottom: 6px; } .sync-steps a { color: var(--baby-d); font-weight: 600; }
+.modal details summary { cursor: pointer; margin: 6px 0; }

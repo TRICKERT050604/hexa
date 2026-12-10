@@ -63,9 +63,10 @@ function settingsModal() {
       <label class="fld"><span>Height</span><span class="hgt"><input id="p-ft" type="number" min="3" max="8" value="${Math.floor(p.heightIn / 12)}"><em>ft</em><input id="p-in" type="number" min="0" max="11.5" step="0.5" value="${r1(p.heightIn % 12)}"><em>in</em></span></label>
     </div>
     <div class="row-end"><button class="btn primary" data-act="saveProfile">${first ? 'Get started' : 'Save profile'}</button></div>
+    ${syncSettingsHTML(first)}
     ${first ? '' : `
     <hr><h4>Your data</h4>
-    <p class="muted small">Everything autosaves in this browser. Export a backup file regularly so a lost device doesn't cost you your history.</p>
+    <p class="muted small">Everything autosaves on this device${syncCfg() ? ' and syncs to your private GitHub repository (which also keeps a history of every save)' : ''}. Export a backup file now and then as an extra safety net.</p>
     <div class="btn-row"><button class="btn" data-act="exportData">⇩ Export backup</button><label class="btn">⇧ Import backup<input type="file" accept="application/json,.json" data-ch="importData" hidden></label><button class="btn ghost danger" data-act="resetData">Erase everything</button></div>`}
   </div></div>`;
 }
@@ -87,7 +88,7 @@ C.importData = el => {
   rd.onload = () => { try { const data = JSON.parse(rd.result); if (!data.version) throw new Error('Not a backup file'); if (!confirm('Replace all current data with this backup?')) return; S = mergeDefaults(defaultState(), data); S.ui.settings = false; save(); render(); toast('Backup restored'); } catch (e) { alert('Could not import: ' + e.message); } };
   rd.readAsText(f);
 };
-A.resetData = () => { if (!confirm('Erase ALL data in this browser? This cannot be undone. (Export a backup first if unsure.)')) return; S = defaultState(); save(); render(); };
+A.resetData = () => { if (!confirm(syncCfg() ? 'Erase ALL data? Sync is on, so this also erases it on your other devices. (GitHub keeps older versions in the hexa-data history.)' : 'Erase ALL data in this browser? This cannot be undone. (Export a backup first if unsure.)')) return; S = defaultState(); save(); render(); };
 
 /* ---------- global events ---------- */
 document.addEventListener('click', e => {
@@ -120,6 +121,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && to
 })();
 recalcAllBF(); // keeps body fat purely calculated (drops any hand-entered values)
 render();
+paintSyncStatus(); syncNow();
 // Offline support + installable app (needs https or localhost)
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW registration failed', e));
