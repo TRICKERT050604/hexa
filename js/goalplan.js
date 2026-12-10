@@ -87,7 +87,15 @@ function autoTargets() {
   const carbs = Math.max(50, Math.round((kcal - protein * 4 - fat * 9) / 4));
   return { goal: g, a, perWk, capped, floored, maint: m, calories: kcal, protein, fat, carbs };
 }
+// the targets every tracker uses: goal-based when auto is on, otherwise your own
+let AUTO_MEMO;
+const autoNow = () => AUTO_MEMO === undefined ? (AUTO_MEMO = autoTargets()) : AUTO_MEMO;
+function nutGoals() {
+  const G = S.nutritionGoals, t = S.nutritionAuto !== false ? autoNow() : null;
+  return t ? { ...G, calories: t.calories, protein: t.protein, carbs: t.carbs, fat: t.fat, _auto: true } : G;
+}
 function applyAutoTargets() {
+  AUTO_MEMO = undefined;
   if (S.nutritionAuto === false) return false;
   const t = autoTargets(); if (!t) return false; const G = S.nutritionGoals; let ch = false;
   for (const k of ['calories', 'protein', 'carbs', 'fat']) if (G[k] !== t[k]) { G[k] = t[k]; ch = true; }

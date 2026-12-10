@@ -147,7 +147,7 @@ function foodLogList(date) {
   }).join('')}</tbody></table>`;
 }
 function nutrientTable(date) {
-  const t = dayTotals(date), G = S.nutritionGoals;
+  const t = dayTotals(date), G = nutGoals();
   const row = (key, label, unit, val, sub) => {
     const goal = num(G[key]); const p = goal ? val / goal : 0;
     const cls = !goal ? '' : p > 1.05 ? 'over' : p >= 0.95 ? 'ok' : 'under';
@@ -160,7 +160,7 @@ function nutrientTable(date) {
 }
 function calorieHistory(date) {
   const pts = []; for (let i = 20; i >= 0; i--) { const d = addDays(date, -i); const t = dayTotals(d); if (t.count && !isIncomplete(d)) { const st = nutritionStatus(d); pts.push({ date: d, value: Math.round(t.calories), color: st === 'over' ? 'var(--red)' : st === 'under' ? 'var(--under)' : 'var(--c-nut)' }); } }
-  const g = num(S.nutritionGoals.calories);
+  const g = num(nutGoals().calories);
   return lineChart({ series: [{ name: 'Calories', points: pts }], goals: g ? [{ value: g, label: `Goal ${fmtN(g)}` }] : [], bars: true, zero: true, height: 220, xFrom: addDays(date, -20), xTo: date, empty: 'Log food to see your calorie history.', fmtL: v => fmtN(v) });
 }
 PAGES.nutrition = () => {

@@ -11,7 +11,7 @@ const RING_DEF = [
 ];
 
 function ringsSVG(t, size = 220) {
-  const g = S.nutritionGoals; const sw = 17, gap = 4; const c = size / 2;
+  const g = nutGoals(); const sw = 17, gap = 4; const c = size / 2;
   let out = `<svg class="rings" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="Nutrition rings">`;
   RING_DEF.forEach((d, i) => {
     const r = c - sw / 2 - 2 - i * (sw + gap); const C = 2 * Math.PI * r;
@@ -25,13 +25,14 @@ function ringsSVG(t, size = 220) {
 }
 
 function ringsBlock(date, size = 210) {
-  const t = dayTotals(date); const g = S.nutritionGoals;
+  const t = dayTotals(date); const g = nutGoals();
   const legend = RING_DEF.map(d => {
     const v = t[d.k] || 0, goal = num(g[d.k]); const diff = goal ? v - goal : null;
     const tag = goal == null ? '' : diff > goal * 0.05 ? `<span class="tag over">+${fmtN(diff)} over</span>` : diff < -goal * 0.05 ? `<span class="tag under">${fmtN(-diff)} left</span>` : `<span class="tag ok">on target</span>`;
     return `<div class="rl"><i class="dot r-${d.cls}"></i><div><b>${d.label}</b><span>${fmtN(v)} / ${goal ? fmtN(goal) : '—'} ${d.unit}</span></div>${tag}</div>`;
   }).join('');
-  return `<div class="rings-wrap">${ringsSVG(t, size)}<div class="ring-legend">${legend}</div></div>`;
+  const src = g._auto ? `<button class="link small ring-src" data-act="tab" data-tab="nutrition">◎ Targets set from your ${esc(metricInfo(autoNow().goal.metric).label.toLowerCase())} goal</button>` : '';
+  return `<div class="rings-wrap">${ringsSVG(t, size)}<div class="ring-legend">${legend}${src}</div></div>`;
 }
 
 /* ---------- Hexagon stat spread ---------- */
