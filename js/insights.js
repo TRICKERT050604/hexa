@@ -73,7 +73,8 @@ function homeInsights() {
   const groups = { Nutrition: [], Sleep: [], Training: [], 'To-do': [] };
   const t = today(), g = S.nutritionGoals, tot = dayTotals(t); const now = new Date(); const h = now.getHours() + now.getMinutes() / 60;
   const N = groups.Nutrition;
-  if (!tot.count) N.push({ tone: 'info', icon: '◔', title: 'No food logged today', text: h >= 11 ? 'Log what you’ve eaten so the rings stay accurate.' : 'Log breakfast to get the rings moving.', tab: 'nutrition' });
+  if (isIncomplete(t)) N.push({ tone: 'info', icon: '◐', title: 'Today is marked incomplete', text: 'It won’t count toward your stats. Undo it on the Nutrition tab if you finish logging.', tab: 'nutrition' });
+  else if (!tot.count) N.push({ tone: 'info', icon: '◔', title: 'No food logged today', text: h >= 11 ? 'Log what you’ve eaten so the rings stay accurate.' : 'Log breakfast to get the rings moving.', tab: 'nutrition' });
   else {
     if (g.protein) { const left = g.protein - tot.protein; if (left > 5) { const meals = h < 14 ? 3 : h < 19 ? 2 : 1;
       N.push({ tone: h >= 17 && left > g.protein * 0.4 ? 'warn' : 'info', icon: '◉', title: `${fmtN(left)} g protein to go`, text: `About ${fmtN(left / meals)} g per meal over your next ${plural(meals, 'meal')}.` }); }

@@ -11,6 +11,7 @@ function defaultState() {
     foods: [],            // {id,date,name,serving,servings,n:{...per serving},t}
     foodLibrary: [],      // {id,name,serving,n}
     water: {},            // date -> oz
+    incompleteDays: {},   // date -> timestamp marked; food stays logged but the day is left out of stats and graphs
     nutritionGoals: { calories: 2500, protein: 180, carbs: 250, fat: 80, water: 100 },
     sleep: [],            // {id,date(wake date),bed,wake}
     sleepGoal: { hours: 8, bedtime: '22:30' },
@@ -245,8 +246,11 @@ function dayTotals(date) {
   t.count = S.foods.filter(f => f.date === date).length;
   return t;
 }
+const isIncomplete = date => !!(S.incompleteDays && S.incompleteDays[date]);
+function setIncomplete(date, on) { S.incompleteDays = S.incompleteDays || {}; if (on) S.incompleteDays[date] = Date.now(); else delete S.incompleteDays[date]; }
 function nutritionStatus(date) {
   const t = dayTotals(date); const g = S.nutritionGoals.calories;
+  if (t.count && isIncomplete(date)) return 'incomplete';
   if (!t.count || !g) return 'none';
   const r = t.calories / g;
   return r > 1.05 ? 'over' : r < 0.95 ? 'under' : 'met';

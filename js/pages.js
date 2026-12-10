@@ -51,7 +51,7 @@ function sleepMini(t) {
     <div class="bar"><i style="width:${Math.min(pct, 1) * 100}%" class="${h >= goal ? 'ok' : 'low'}"></i></div>
     <div class="small ${h >= goal ? 'ok-t' : 'muted'}">${h >= goal ? 'Goal met' : `${fmtHrs(goal - h)} short of goal`}</div></div>`;
 }
-const BOX_TITLE = { met: 'met', miss: 'missed', none: 'no data', planned: 'planned', over: 'over goal', under: 'under goal' };
+const BOX_TITLE = { met: 'met', miss: 'missed', none: 'no data', planned: 'planned', over: 'over goal', under: 'under goal', incomplete: 'incomplete — not counted' };
 function weekStrip(t) {
   const mon = startOfWeek(t); let o = '<div class="week">';
   for (let i = 0; i < 7; i++) {
@@ -60,8 +60,16 @@ function weekStrip(t) {
       <span class="wd">${DOW[dow(d)]}</span><span class="wn">${pd(d).getDate()}</span>
       <span class="boxes"><i class="box b-sleep s-${sl}" title="Sleep: ${BOX_TITLE[sl]}"></i><i class="box b-nut s-${nu}" title="Nutrition: ${BOX_TITLE[nu]}"></i><i class="box b-act s-${ac}" title="Activity: ${BOX_TITLE[ac]}"></i></span></button>`;
   }
-  return o + `</div><div class="legend-mini"><span><i class="box b-sleep s-met"></i>Sleep</span><span><i class="box b-nut s-met"></i>Nutrition (±5%)</span><span><i class="box b-nut s-over"></i>Over</span><span><i class="box b-nut s-under"></i>Under</span><span><i class="box b-act s-met"></i>Activity</span></div>`;
+  return o + `</div><div class="legend-mini"><span><i class="box b-sleep s-met"></i>Sleep</span><span><i class="box b-nut s-met"></i>Nutrition (±5%)</span><span><i class="box b-nut s-over"></i>Over</span><span><i class="box b-nut s-under"></i>Under</span><span><i class="box b-nut s-incomplete"></i>Incomplete</span><span><i class="box b-act s-met"></i>Activity</span></div>`;
 }
+
+function yesterdayIncomplete(t) {
+  const y = addDays(t, -1), tot = dayTotals(y); if (!tot.count) return '';
+  return isIncomplete(y)
+    ? `<div class="inc-row on"><span><b>Yesterday marked incomplete</b><span class="muted small"> · ${fmtN(tot.calories)} kcal logged, left out of stats</span></span><button class="btn sm ghost" data-act="toggleIncomplete" data-date="${y}">Undo</button></div>`
+    : `<div class="inc-row"><span class="muted small">Yesterday: ${fmtN(tot.calories)} kcal logged</span><button class="btn sm" data-act="toggleIncomplete" data-date="${y}">◐ Mark yesterday incomplete</button></div>`;
+}
+A.toggleIncomplete = el => { const d = el.dataset.date, on = !isIncomplete(d); setIncomplete(d, on); save(); render(); toast(on ? `${d === addDays(today(), -1) ? 'Yesterday' : fmtDate(d)} marked incomplete — food stays logged, but it’s left out of stats and graphs` : 'Counted again'); };
 
 function goalsHome(t) {
   const goals = S.goals.map(g => {
@@ -96,7 +104,7 @@ PAGES.home = () => {
     <div class="page-head"><div><p class="eyebrow">${fmtDate(t, { weekday: 'long', month: 'long', day: 'numeric' })}</p><h1>${greet()}</h1></div></div>
     <div class="grid home-grid">
       ${card('Goals & deadlines', goalsHome(t), { cls: 'span-all c-goals', right: goLink('body', 'Edit goals') })}
-      ${card('Nutrition', ringsBlock(t), { cls: 'c-rings', right: goLink('nutrition', 'Log food') })}
+      ${card('Nutrition', ringsBlock(t) + yesterdayIncomplete(t), { cls: 'c-rings', right: goLink('nutrition', 'Log food') })}
       ${card("Today's activity", forecast(t), { cls: 'c-fore', right: goLink('activity', 'Workouts') })}
       ${card('Up next', top3(), { cls: 'c-todo', right: goLink('tasks', 'All tasks') })}
       ${card('Hours slept', sleepMini(t), { cls: 'c-sleep', right: goLink('sleep', 'Sleep') })}
@@ -151,7 +159,7 @@ function nutrientTable(date) {
     ${NUTRIENTS.map(n => row(n.key, n.label, n.unit, t[n.key], n.sub)).join('')}${row('water', 'Water', 'oz', t.water)}</tbody></table>`;
 }
 function calorieHistory(date) {
-  const pts = []; for (let i = 20; i >= 0; i--) { const d = addDays(date, -i); const t = dayTotals(d); if (t.count) { const st = nutritionStatus(d); pts.push({ date: d, value: Math.round(t.calories), color: st === 'over' ? 'var(--red)' : st === 'under' ? 'var(--under)' : 'var(--c-nut)' }); } }
+  const pts = []; for (let i = 20; i >= 0; i--) { const d = addDays(date, -i); const t = dayTotals(d); if (t.count && !isIncomplete(d)) { const st = nutritionStatus(d); pts.push({ date: d, value: Math.round(t.calories), color: st === 'over' ? 'var(--red)' : st === 'under' ? 'var(--under)' : 'var(--c-nut)' }); } }
   const g = num(S.nutritionGoals.calories);
   return lineChart({ series: [{ name: 'Calories', points: pts }], goals: g ? [{ value: g, label: `Goal ${fmtN(g)}` }] : [], bars: true, zero: true, height: 220, xFrom: addDays(date, -20), xTo: date, empty: 'Log food to see your calorie history.', fmtL: v => fmtN(v) });
 }
@@ -161,6 +169,7 @@ PAGES.nutrition = () => {
     <div class="page-head"><div><p class="eyebrow">Nutrition</p><h1>${d === today() ? 'Today' : fmtDate(d, { weekday: 'long', month: 'short', day: 'numeric' })}</h1></div>
       <div class="datenav"><button class="btn sm" data-act="nutShift" data-n="-1">‹</button><input type="date" value="${d}" data-ch="nutDate"><button class="btn sm" data-act="nutShift" data-n="1">›</button>${d !== today() ? '<button class="btn sm" data-act="nutToday">Today</button>' : ''}</div></div>
     <div class="grid nut-grid">
+      ${dayTotals(d).count || isIncomplete(d) ? `<div class="span-all inc-banner ${isIncomplete(d) ? 'on' : ''}">${isIncomplete(d) ? `<span><b>◐ Incomplete day</b> — everything below stays logged, but this day is left out of the week boxes, calorie graph and stats.</span><button class="btn sm" data-act="toggleIncomplete" data-date="${d}">Count it again</button>` : `<span class="muted small">Didn’t log everything ${d === today() ? 'today' : 'this day'}?</span><button class="btn sm ghost" data-act="toggleIncomplete" data-date="${d}">◐ Mark incomplete</button>`}</div>` : ''}
       ${card('Rings', ringsBlock(d, 230) + waterBlock(d), { cls: 'c-rings' })}
       ${card('Add food', foodForm(), { cls: 'c-add' })}
       ${card('Food log', foodLogList(d), { cls: 'c-log' })}
@@ -457,7 +466,7 @@ function calDayView(d) {
   }).join('');
   const t = dayTotals(d), sl = sleepFor(d);
   return `<div class="cal-day">${rows || '<p class="muted">Nothing on this day.</p>'}
-    <div class="day-sum"><span>Calories <b>${t.count ? fmtN(t.calories) : '—'}</b></span><span>Protein <b>${t.count ? fmtN(t.protein) + 'g' : '—'}</b></span><span>Sleep <b>${sl ? fmtHrs(sleepHours(sl.bed, sl.wake)) : '—'}</b></span></div>
+    <div class="day-sum"><span>Calories <b>${t.count ? fmtN(t.calories) : '—'}</b>${t.count && isIncomplete(d) ? ' <span class="tag">incomplete</span>' : ''}</span><span>Protein <b>${t.count ? fmtN(t.protein) + 'g' : '—'}</b></span><span>Sleep <b>${sl ? fmtHrs(sleepHours(sl.bed, sl.wake)) : '—'}</b></span></div>
     <div class="add-row"><input id="day-task" placeholder="Add a task for this day…" data-enter="addDayTask"><button class="btn sm" data-act="addDayTask">Add</button></div></div>`;
 }
 function calYear(d) {
