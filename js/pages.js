@@ -321,7 +321,7 @@ A.delSleep = el => { S.sleep = S.sleep.filter(s => s.id !== el.dataset.id); save
 C.sleepGoal = el => { S.sleepGoal[el.dataset.f] = el.dataset.f === 'hours' ? (num(el.value) || 8) : el.value; save(); render(); };
 
 /* ======================= BODY ======================= */
-const MEASURE_FIELDS = ['weight', 'neck', 'shoulders', 'chest', 'lats', 'waist', 'hips', 'biceps', 'triceps', 'forearm', 'wrist', 'thighs', 'calves', 'head'];
+const MEASURE_FIELDS = ['weight', 'neck', 'shoulders', 'chest', 'lats', 'waist', 'hips', 'biceps', 'triceps', 'forearm', 'wrist', 'thighs', 'calves', 'head', 'sleeve', 'shoulderWidth', 'inseam'];
 function mField(date, key, extra = '') {
   const m = S.measurements.find(x => x.date === date && x.key === key); const last = latestMeasure(key);
   return `<label class="fld m-fld ${extra}" ${BM[key].hint ? `title="${esc(BM[key].hint)}"` : ''}><span>${BM[key].label}${key === 'bodyFat' && m?.auto ? ' <em class="muted">(calc)</em>' : ''}</span><span class="nf-in"><input type="number" inputmode="decimal" step="any" min="0" value="${m ? m.value : ''}" placeholder="${last ? fmtN(last.value, 1) : ''}" data-ch="measure" data-date="${date}" data-k="${key}"><em>${BM[key].unit}</em></span></label>`;
@@ -400,6 +400,7 @@ PAGES.body = () => {
         <div class="m-grid">${MEASURE_FIELDS.map(k => mField(mDate, k)).join('')}</div>
         <p class="muted small">Shoulders: ${esc(BM.shoulders.hint.toLowerCase())}. It’s one measurement around both shoulders, not each side.</p>
         <p class="muted small">Lats: ${esc(BM.lats.hint.toLowerCase())}.</p>
+        <p class="muted small">Tailor’s measurements — sleeve: ${esc(BM.sleeve.hint.toLowerCase())}. Shoulder width: ${esc(BM.shoulderWidth.hint.toLowerCase())}. Inseam: ${esc(BM.inseam.hint.toLowerCase())}.</p>
         <p class="muted small">Submit any subset, any day. Placeholders show your latest value. Measurements feed the wireframe body.</p>`, { cls: 'span-all' })}
       ${card('Goals', `<div class="goals">${S.goals.map(goalRow).join('') || '<p class="muted">No goals yet.</p>'}</div>
         <div class="goal-add"><label class="fld grow"><span>Metric</span><select id="g-metric">${metricOptions('weight')}</select></label>
@@ -408,8 +409,59 @@ PAGES.body = () => {
           <button class="btn primary" data-act="addGoal">Add goal</button></div>
         <p class="muted small">Projected dates use the linear trend of your last ~8 weeks of data. Deadlines and projections appear on the Tasks calendar.</p>`, { cls: 'span-all' })}
       ${card('Graph', bodyChart(), { cls: 'span-all' })}
+      ${card('Clothing sizes', clothingSizes(), { cls: 'span-all c-sizes' })}
     </div></div>`;
 };
+
+/* ---------- clothing size recommendations (US sizing, from body measurements) ---------- */
+function clothingSizes() {
+  const fem = S.profile.sex === 'female', Hin = S.profile.heightIn || 70;
+  const get = k => latestMeasure(k)?.value;
+  const est = { sleeve: Math.round(Hin * 0.47), inseam: Math.round(Hin * (fem ? 0.44 : 0.45)) };
+  const val = k => get(k) != null ? { v: get(k), est: false } : est[k] != null ? { v: est[k], est: true } : null;
+  const basis = list => `<div class="sz-basis">${list.map(([lbl, k]) => { const x = val(k); return x ? `${lbl} ${fmtN(x.v, 1)}″${x.est ? ' <em>est</em>' : ''}` : ''; }).filter(Boolean).join(' · ')}</div>`;
+  const need = keys => { const miss = keys.filter(k => get(k) == null); return miss.length ? `<p class="muted small">Add your ${miss.map(k => BM[k].label.toLowerCase()).join(' and ')} under All measurements.</p>` : ''; };
+  const pick = (table, v) => { for (const [max, size] of table) if (v <= max) return size; return table[table.length - 1][1]; };
+  const bubble = (title, size, lines, bas, missing) => `<div class="sz"><div class="sz-t">${title}</div>${missing || `<div class="sz-big">${size}</div>${lines.map(l => `<div class="sz-l">${l}</div>`).join('')}${bas}`}</div>`;
+  const chest = get('chest'), waist = get('waist'), neck = get('neck'), hips = get('hips'), thighs = get('thighs');
+  const length = Hin < 68 ? ['S', 'Short'] : Hin < 72 ? ['R', 'Regular'] : Hin < 76 ? ['L', 'Long'] : ['XL', 'Extra long'];
+  let shirt, blazer, pants;
+  if (!fem) {
+    const drop = chest != null && waist != null ? chest - waist : null;
+    const fit = drop == null ? '' : drop >= 8 ? 'Athletic or slim fit — you have a big chest-to-waist drop' : drop >= 5 ? 'Slim or tailored fit' : 'Classic or regular fit';
+    const sl = val('sleeve');
+    shirt = bubble('Shirt', chest != null ? pick([[37, 'S'], [40, 'M'], [43, 'L'], [46, 'XL'], [49, 'XXL'], [99, '3XL']], chest) : '', [
+      neck != null ? `Dress shirt <b>${fmtN(Math.ceil((neck + 0.5) * 2) / 2, 1)} / ${Math.round(sl.v)}</b> <span class="muted">(neck / sleeve)</span>` : '', fit].filter(Boolean),
+      basis([['chest', 'chest'], ['neck', 'neck'], ['sleeve', 'sleeve']]), need(['chest', 'neck']));
+    const jsz = chest != null ? Math.round(chest / 2) * 2 : null;
+    const sw = get('shoulderWidth');
+    blazer = bubble('Blazer / suit jacket', jsz != null ? `${jsz}${length[0]}` : '', [
+      `${length[1]} length for ${Math.floor(Hin / 12)}′${Math.round(Hin % 12)}″`,
+      drop != null && drop >= 7 ? 'Look for an athletic cut (drop 7–8), or have the waist taken in' : '',
+      sw != null ? `Shoulder seams should sit right at your ${fmtN(sw, 1)}″ shoulder width — the one thing a tailor can’t fix` : 'Shoulder fit matters most; a tailor can fix almost everything else'].filter(Boolean),
+      basis([['chest', 'chest'], ['waist', 'waist'], ['shoulders', 'shoulderWidth']]), need(['chest']));
+    const ins = val('inseam');
+    const pw = waist != null ? Math.round(waist - 1) : null, pwSize = pw == null ? null : pw >= 36 && pw % 2 ? `${pw - 1}–${pw + 1}` : pw;
+    const taper = thighs != null && waist != null && thighs / waist >= 0.72;
+    pants = bubble('Pants', pw != null ? `${pwSize} × ${Math.round(ins.v)}` : '', [
+      '<span class="muted">waist × inseam</span>',
+      taper ? 'Athletic-taper cut — roomier thighs, narrower ankle' : 'Slim or straight cut',
+      'Pants sit ~1″ below where you measure waist, so the size runs a touch smaller'],
+      basis([['waist', 'waist'], ['inseam', 'inseam'], ['thighs', 'thighs']]), need(['waist']));
+  } else {
+    shirt = bubble('Top', chest != null ? pick([[33.5, 'XS'], [35.5, 'S'], [37.5, 'M'], [40, 'L'], [43, 'XL'], [99, 'XXL']], chest) : '', [], basis([['bust', 'chest']]), need(['chest']));
+    const bz = chest != null ? pick([[33, '0'], [34, '2'], [35, '4'], [36, '6'], [37, '8'], [38, '10'], [39.5, '12'], [41, '14'], [42.5, '16'], [99, '18']], chest) : '';
+    blazer = bubble('Blazer', bz, [Hin < 64 ? 'Petite' : Hin >= 69 ? 'Tall / long' : 'Regular length'], basis([['bust', 'chest'], ['waist', 'waist']]), need(['chest']));
+    const wS = waist != null ? +pick([[25, 0], [26, 2], [27, 4], [28, 6], [29, 8], [30, 10], [31.5, 12], [33, 14], [34.5, 16], [99, 18]], waist) : null;
+    const hS = hips != null ? +pick([[35, 0], [36, 2], [37, 4], [38, 6], [39, 8], [40, 10], [41.5, 12], [43, 14], [44.5, 16], [99, 18]], hips) : null;
+    const ins = val('inseam');
+    pants = bubble('Pants', wS != null || hS != null ? String(Math.max(wS ?? 0, hS ?? 0)) : '', [
+      ins.v < 29 ? 'Petite inseam' : ins.v >= 33 ? 'Tall / long inseam' : 'Regular inseam', 'Sized to the larger of your waist and hips'],
+      basis([['waist', 'waist'], ['hips', 'hips'], ['inseam', 'inseam']]), need(['waist', 'hips']));
+  }
+  return `<div class="sz-grid">${shirt}${blazer}${pants}</div>
+    <p class="muted small">US sizing from your latest measurements — brands vary, so treat these as a starting point. "est" values are estimated from your height until you measure them.</p>`;
+}
 C.measure = el => {
   const date = el.dataset.date, key = el.dataset.k, v = num(el.value);
   S.measurements = S.measurements.filter(m => !(m.date === date && m.key === key));

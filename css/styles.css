@@ -834,3 +834,12 @@ body.cyber .tab-dot { background: #6cb6ee; }
 .seg.sm button { padding: 5px 10px; font-size: 12.5px; }
 .wf-floor { fill: none; stroke: var(--neon); stroke-width: .6; opacity: .25; stroke-dasharray: 3 3; }
 .wf-edge.soft { opacity: .3; filter: none; stroke-width: .9; }
+
+/* clothing sizes */
+.sz-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 8px; }
+.sz { background: var(--soft); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+.sz-t { font: 700 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.sz-big { font: 700 30px/1.15 var(--mono); color: var(--neon); margin-bottom: 6px; }
+.sz-l { font-size: 13px; margin: 3px 0; }
+.sz-basis { margin-top: 8px; font: 500 11.5px var(--mono); color: var(--muted); }
+.sz-basis em { font-style: normal; opacity: .7; }

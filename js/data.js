@@ -297,6 +297,10 @@ const BODY_METRICS = [
   { key: 'thighs', label: 'Thighs', unit: 'in' },
   { key: 'calves', label: 'Calves', unit: 'in' },
   { key: 'head', label: 'Head (around ears)', unit: 'in' },
+  // tailor's measurements (lengths, used for clothing sizes — not the wireframe)
+  { key: 'sleeve', label: 'Sleeve length', unit: 'in', hint: 'From the center of the back of your neck, across the top of the shoulder and down to the wrist bone, arm relaxed at your side' },
+  { key: 'shoulderWidth', label: 'Shoulder width', unit: 'in', hint: 'Across the back, from the outer edge of one shoulder bone to the other' },
+  { key: 'inseam', label: 'Inseam', unit: 'in', hint: 'From the crotch straight down the inside of the leg to the floor, no shoes' },
 ];
 const BM = Object.fromEntries(BODY_METRICS.map(m => [m.key, m]));
 
