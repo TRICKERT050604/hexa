@@ -24,7 +24,7 @@ function defaultState() {
     weighIn: { enabled: true, day: 0, since: null },
     goals: [],            // {id,metric,target,deadline}
     tasks: [],            // {id,title,done,due,subs:[],t,doneAt}
-    ui: { tab: 'home', actTab: 'overview', calView: 'month', calDate: null, nutDate: null,
+    ui: { tab: 'home', actTab: 'log', statTab: 'overview', calView: 'month', calDate: null, nutDate: null,
           bodyChart: ['weight'], editWorkout: null, liftSel: null, openTask: null },
   };
 }

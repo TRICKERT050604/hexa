@@ -101,7 +101,7 @@ function homeInsights() {
     if (h >= 16) Sl.push({ tone: 'info', icon: '◷', title: `Tonight: in bed by ${fmtTime(`${pad(Math.floor(bed / 60) % 24)}:${pad(bed % 60)}`)}`, text: `Gets you ${goal}h before your usual ${fmtTime(`${pad(Math.floor(wakeAvg / 60))}:${pad(Math.round(wakeAvg % 60))}`)} wake-up.` });
   }
 
-  groups.Training = workoutInsights().slice(0, 3);
+  groups.Training = workoutInsights().slice(0, 3).map(x => x.tab ? x : { ...x, tab: 'stats' });
 
   const T = groups['To-do'];
   const overdue = S.tasks.filter(x => !x.done && x.due && x.due < t), dueToday = S.tasks.filter(x => !x.done && x.due === t);

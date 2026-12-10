@@ -399,7 +399,7 @@ PAGES.body = () => {
       ${card('All measurements', `<div class="row2"><label class="fld"><span>Date</span><input type="date" value="${mDate}" data-ch="measureDate"></label></div>
         <div class="m-grid">${MEASURE_FIELDS.map(k => mField(mDate, k)).join('')}</div>
         <p class="muted small">Shoulders: ${esc(BM.shoulders.hint.toLowerCase())}. It’s one measurement around both shoulders, not each side.</p>
-        <p class="muted small">Submit any subset, any day. Placeholders show your latest value. Measurements feed the wireframe body in Activity.</p>`, { cls: 'span-all' })}
+        <p class="muted small">Submit any subset, any day. Placeholders show your latest value. Measurements feed the wireframe body.</p>`, { cls: 'span-all' })}
       ${card('Goals', `<div class="goals">${S.goals.map(goalRow).join('') || '<p class="muted">No goals yet.</p>'}</div>
         <div class="goal-add"><label class="fld grow"><span>Metric</span><select id="g-metric">${metricOptions('weight')}</select></label>
           <label class="fld sm"><span>Target</span><input id="g-target" type="number" step="any"></label>

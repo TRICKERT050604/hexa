@@ -5,7 +5,7 @@
    Lives in S.draft (local to this device) with live: true.
    ============================================================ */
 const isLive = () => !!(S.draft && S.draft.live);
-const onLiveScreen = () => isLive() && S.ui.tab === 'activity' && S.ui.actTab === 'log';
+const onLiveScreen = () => isLive() && S.ui.tab === 'activity' && (S.ui.actTab || 'log') === 'log' && !S.ui.liveMin;
 
 function fmtClock(ms) {
   const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
@@ -22,7 +22,7 @@ function startLive(w, schedId) {
   if (!w) d.name = 'Workout';
   d.items.forEach(it => { if (it.type === 'strength') it.sets.forEach(s => { s.done = false; }); else it.done = false; });
   Object.assign(d, { live: true, startedAt: Date.now(), lastSetAt: null, tplSnap: w ? JSON.stringify(tplItems(d.items)) : null });
-  S.draft = d; S.ui.tab = 'activity'; S.ui.actTab = 'log'; S.ui.finishLive = null;
+  S.draft = d; S.ui.tab = 'activity'; S.ui.actTab = 'log'; S.ui.liveMin = false; S.ui.finishLive = null;
   save(); render(); window.scrollTo(0, 0); keepAwake();
 }
 A.startLive = el => {
@@ -30,8 +30,8 @@ A.startLive = el => {
   if (el.dataset.id && !w) return;
   startLive(w, el.dataset.sched);
 };
-A.resumeLive = () => { S.ui.tab = 'activity'; S.ui.actTab = 'log'; save(); render(); window.scrollTo(0, 0); };
-A.minimizeLive = () => { S.ui.actTab = 'overview'; save(); render(); window.scrollTo(0, 0); };
+A.resumeLive = () => { S.ui.tab = 'activity'; S.ui.actTab = 'log'; S.ui.liveMin = false; save(); render(); window.scrollTo(0, 0); };
+A.minimizeLive = () => { S.ui.liveMin = true; save(); render(); window.scrollTo(0, 0); };
 
 /* ---------- screen wake lock (best effort; keeps the phone awake mid-workout) ---------- */
 let wakeLock = null;
@@ -146,7 +146,7 @@ A.delLiveItem = el => {
   if (logged && !confirm(`Remove ${itemName(it)} and its completed sets?`)) return;
   items.splice(+el.dataset.i, 1); touchRest(); save(); render();
 };
-A.discardLive = () => { if (!confirm('Discard this workout? Nothing will be logged.')) return; S.draft = null; S.ui.finishLive = null; S.ui.actTab = 'overview'; save(); render(); wakeLock?.release?.(); };
+A.discardLive = () => { if (!confirm('Discard this workout? Nothing will be logged.')) return; S.draft = null; S.ui.finishLive = null; S.ui.liveMin = false; save(); render(); wakeLock?.release?.(); };
 
 /* ---------- finishing ---------- */
 function tplItems(items) {
@@ -195,7 +195,7 @@ A.logLive = () => {
   if (f.saveTpl) { const w = S.workouts.find(x => x.id === d.workoutId); if (w) w.items = tplItems(d.items).map(it => it.type === 'strength' ? it : { ...it, minutes: it.minutes || 30 }); }
   const log = commitLog({ ...d, items: liveItemsToLog(d), duration: mins });
   log.rpe = f.rpe; log.startedAt = d.startedAt;
-  S.draft = null; S.ui.finishLive = null; S.ui.actTab = 'overview'; S.ui.feedback = log.id;
+  S.draft = null; S.ui.finishLive = null; S.ui.liveMin = false; S.ui.feedback = log.id;
   save(); render(); window.scrollTo(0, 0); wakeLock?.release?.();
   toast(`✓ ${log.name} logged · ${mins} min · ${fmtN(log.kcal)} kcal`);
 };

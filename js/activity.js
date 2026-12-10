@@ -2,19 +2,39 @@
 /* ============================================================
    Activity: overview (hexagon + wireframe), builder, log, lifts
    ============================================================ */
-const ACT_TABS = [['overview', 'Overview'], ['builder', 'Builder'], ['log', 'Log'], ['lifts', 'Lifts']];
+const ACT_TABS = [['log', 'Log'], ['builder', 'Builder']];      // Workouts tab
+const STAT_TABS = [['overview', 'Overview'], ['lifts', 'Lifts']]; // Stats tab
 const itemName = it => it.type === 'strength' ? (EX[it.exId]?.name || it.exId) : (ACT[it.actId]?.name || it.actId);
 
 PAGES.activity = () => {
-  const sub = S.ui.actTab || 'overview';
-  if (sub === 'log' && isLive()) return liveScreen();
-  const body = { overview: actOverview, builder: actBuilder, log: actLog, lifts: actLifts }[sub]();
+  const sub = ACT_TABS.some(([k]) => k === S.ui.actTab) ? S.ui.actTab : 'log';
+  if (sub === 'log' && isLive() && !S.ui.liveMin) return liveScreen();
+  const body = { builder: actBuilder, log: actLog }[sub]();
   return `<div class="page cyber-page">
-    <div class="page-head"><div><p class="eyebrow">// activity</p><h1>${{ overview: 'Stat spread', builder: 'Workout builder', log: S.draft ? 'Logging: ' + esc(S.draft.name) : 'Log a session', lifts: 'Lift tracker' }[sub]}</h1></div>
+    <div class="page-head"><div><p class="eyebrow">// workouts</p><h1>${{ builder: 'Workout builder', log: S.draft && !S.draft.live ? 'Logging: ' + esc(S.draft.name) : 'Workouts' }[sub]}</h1></div>
       <div class="seg cy">${ACT_TABS.map(([k, l]) => `<button class="${sub === k ? 'on' : ''}" data-act="actTab" data-k="${k}">${l}${k === 'log' && S.draft ? (S.draft.live ? ' ● live' : ' •') : ''}</button>`).join('')}</div></div>
     ${body}</div>`;
 };
-A.actTab = el => { S.ui.actTab = el.dataset.k; save(); render(); };
+A.actTab = el => { S.ui.actTab = el.dataset.k; if (el.dataset.k === 'log') S.ui.liveMin = false; save(); render(); };
+PAGES.stats = () => {
+  const sub = STAT_TABS.some(([k]) => k === S.ui.statTab) ? S.ui.statTab : 'overview';
+  return `<div class="page cyber-page">
+    <div class="page-head"><div><p class="eyebrow">// stats</p><h1>${sub === 'lifts' ? 'Lift tracker' : 'Stat spread'}</h1></div>
+      <div class="seg cy">${STAT_TABS.map(([k, l]) => `<button class="${sub === k ? 'on' : ''}" data-act="statTab" data-k="${k}">${l}</button>`).join('')}</div></div>
+    ${sub === 'lifts' ? actLifts() : actOverview()}</div>`;
+};
+A.statTab = el => { S.ui.statTab = el.dataset.k; save(); render(); };
+// weekly hard sets per muscle group vs the 10–20 set range
+function weeklySetsCard(t) {
+  const wk = startOfWeek(t), week = setsByGroup(wk, addDays(wk, 6)), last7 = setsByGroup(addDays(t, -6), t);
+  const groups = [...GROUPS, ...PERIPHERAL.filter(g => week[g] || last7[g])];
+  const maxW = Math.max(24, ...groups.map(g => week[g]));
+  const tag = n => n >= WEEKLY_SETS.high ? '<span class="tag over">high</span>' : n >= WEEKLY_SETS.low ? '<span class="tag ok">in range</span>' : n ? '<span class="tag under">low</span>' : '';
+  return `<div class="fb-row hd"><span></span><span>Last 7d</span><span>This week (Mon–Sun) <em class="muted">· ticks at ${WEEKLY_SETS.low} &amp; ${WEEKLY_SETS.high}</em></span><span>Week</span></div>
+    ${groups.map(g => `<div class="fb-row ${last7[g] ? 'hit' : ''}"><span>${GROUP_LABEL[g]} ${tag(week[g])}</span><b class="fb-day">${last7[g] || '—'}</b>
+      <div class="fb-bar"><i class="${week[g] >= WEEKLY_SETS.low ? 'ok' : ''}" style="width:${week[g] / maxW * 100}%"></i><em style="left:${WEEKLY_SETS.low / maxW * 100}%"></em><em style="left:${WEEKLY_SETS.high / maxW * 100}%"></em></div><b class="fb-wk">${week[g]}</b></div>`).join('')}
+    <p class="muted small">Aim for ${WEEKLY_SETS.low}–${WEEKLY_SETS.high} hard sets per muscle group per week. Under ${WEEKLY_SETS.low} tends to stall growth; well over ${WEEKLY_SETS.high} mostly adds fatigue.</p>`;
+}
 
 /* ---------------- Overview ---------------- */
 function actOverview() {
@@ -28,11 +48,12 @@ function actOverview() {
   const recent = S.logs.slice().sort((a, b) => a.date === b.date ? b.t - a.t : a.date < b.date ? 1 : -1).slice(0, 6);
   const sex = S.profile.sex === 'female' ? 'Women' : 'Men'; const br = ageBracket(S.profile.age || 25);
   return `<div class="grid act-grid">
-    ${card('Coach', tipsHTML(workoutInsights()), { cls: 'span-all c-coach' })}
     ${card('Strength hexagon', `<div class="hex-wrap">${hexSVG(sc, hasPrev ? prev : null)}</div>
       <div class="hex-key"><span><i class="k-you"></i>You (best est. 1RM, last 60 days)</span>${hasPrev ? '<span><i class="k-prev"></i>4 weeks ago</span>' : ''}<span><i class="k-avg"></i>Average · ${sex}, ${br}</span><span><i class="k-out"></i>2× average</span></div>`, { cls: 'c-hex' })}
     ${card('Peripheral', `<div class="pbars">${per}</div><p class="muted small">Center tick = demographic average.</p>`, { cls: 'c-per' })}
     ${card('Driving lifts', `<table class="tbl cy"><tbody>${best}</tbody></table>`, { cls: 'c-best' })}
+    ${card('Coach', tipsHTML(workoutInsights()), { cls: 'span-all c-coach' })}
+    ${card('Sets per muscle group', weeklySetsCard(t), { cls: 'span-all c-wsets' })}
     ${card('This week', `<div class="stats cy"><div><span>Sessions</span><b>${weekLogs.length}</b></div><div><span>Burned</span><b>${fmtN(kcal)} <small>kcal</small></b></div><div><span>Working sets</span><b>${sets}</b></div></div>
       <div class="recent">${recent.map(l => `<div class="rec-row"><span>${fmtDate(l.date, { weekday: 'short', month: 'short', day: 'numeric' })}</span><b>${esc(l.name)}</b><em>${fmtN(l.kcal)} kcal</em></div>`).join('') || '<p class="muted">No sessions logged yet.</p>'}</div>`, { cls: 'c-week' })}
   </div>`;
@@ -139,7 +160,7 @@ A.unlogOcc = el => {
 A.startDraft = el => {
   if (S.draft && !confirm('Discard the session you were logging?')) return;
   const w = S.workouts.find(x => x.id === el.dataset.id); S.draft = draftFrom(w, el.dataset.sched || null, el.dataset.date || today());
-  S.ui.actTab = 'log'; S.ui.tab = 'activity'; save(); render(); window.scrollTo(0, 0);
+  S.ui.actTab = 'log'; S.ui.tab = 'activity'; S.ui.liveMin = false; save(); render(); window.scrollTo(0, 0);
 };
 A.blankDraft = () => { S.draft = draftFrom(null, null, today()); S.draft.name = 'Freestyle session'; save(); render(); };
 A.cancelDraft = () => { if (!confirm('Discard this session?')) return; S.draft = null; save(); render(); };
@@ -207,7 +228,7 @@ A.delLog = el => { const l = S.logs.find(x => x.id === el.dataset.id); if (!l ||
 /* ---------------- Lifts ---------------- */
 function liftsWithHistory() {
   const ids = new Set(); for (const L of S.logs) for (const it of L.items) if (it.type === 'strength' && it.sets?.length) ids.add(it.exId);
-  return [...ids].filter(id => EX[id]);
+  return [...ids].filter(id => EX[id] && exerciseHistory(id).length);
 }
 function actLifts() {
   const sel = S.ui.liftSel && EX[S.ui.liftSel] ? S.ui.liftSel : null;

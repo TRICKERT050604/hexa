@@ -2,13 +2,13 @@
 /* ============================================================
    Shell: routing, events, search, settings, backup, sample data
    ============================================================ */
-const TABS = [['home', 'Home'], ['activity', 'Activity'], ['body', 'Body'], ['sleep', 'Sleep'], ['nutrition', 'Nutrition'], ['tasks', 'Tasks']];
+const TABS = [['home', 'Home'], ['activity', 'Workouts'], ['stats', 'Stats'], ['body', 'Body'], ['sleep', 'Sleep'], ['nutrition', 'Nutrition'], ['tasks', 'Tasks']];
 let lastRenderDay = today();
 
 function render() {
   if (applyAutoTargets()) save();
   const tab = PAGES[S.ui.tab] ? S.ui.tab : 'home';
-  document.body.classList.toggle('cyber', tab === 'activity' || tab === 'body'); applyTheme();
+  document.body.classList.toggle('cyber', tab === 'activity' || tab === 'stats' || tab === 'body'); applyTheme();
   document.getElementById('tabs').innerHTML = TABS.map(([k, l]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-tab="${k}">${l}</button>`).join('');
   CHARTS = [];
   try { document.getElementById('main').innerHTML = PAGES[tab](); }
