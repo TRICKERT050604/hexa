@@ -321,7 +321,7 @@ A.delSleep = el => { S.sleep = S.sleep.filter(s => s.id !== el.dataset.id); save
 C.sleepGoal = el => { S.sleepGoal[el.dataset.f] = el.dataset.f === 'hours' ? (num(el.value) || 8) : el.value; save(); render(); };
 
 /* ======================= BODY ======================= */
-const MEASURE_FIELDS = ['weight', 'neck', 'shoulders', 'chest', 'waist', 'hips', 'biceps', 'triceps', 'forearm', 'wrist', 'thighs', 'calves', 'head'];
+const MEASURE_FIELDS = ['weight', 'neck', 'shoulders', 'chest', 'lats', 'waist', 'hips', 'biceps', 'triceps', 'forearm', 'wrist', 'thighs', 'calves', 'head'];
 function mField(date, key, extra = '') {
   const m = S.measurements.find(x => x.date === date && x.key === key); const last = latestMeasure(key);
   return `<label class="fld m-fld ${extra}" ${BM[key].hint ? `title="${esc(BM[key].hint)}"` : ''}><span>${BM[key].label}${key === 'bodyFat' && m?.auto ? ' <em class="muted">(calc)</em>' : ''}</span><span class="nf-in"><input type="number" inputmode="decimal" step="any" min="0" value="${m ? m.value : ''}" placeholder="${last ? fmtN(last.value, 1) : ''}" data-ch="measure" data-date="${date}" data-k="${key}"><em>${BM[key].unit}</em></span></label>`;
@@ -388,7 +388,7 @@ PAGES.body = () => {
   return `<div class="page">
     <div class="page-head"><div><p class="eyebrow">// body</p><h1>${w ? fmtN(w.value, 1) + ' lb' : 'Measurements'}${bf ? ` <span class="h-sub">· ${fmtN(bf.value, 1)}% body fat</span>` : ''}</h1></div></div>
     <div class="grid body-grid">
-      ${card('Wireframe', `<div class="wf-wrap">${bodySVG()}</div><p class="muted small center">${fem ? 'Female' : 'Male'} · ${S.profile.age} · ${Math.floor(S.profile.heightIn / 12)}′${r1(S.profile.heightIn % 12)}″ · grey "est" values are defaults until you measure them.</p>`, { cls: 'c-wf' })}
+      ${card('Wireframe', `<div class="wf-ctl-host">${wfControls()}</div><div class="wf-wrap">${bodySVG()}</div><p class="muted small center">${fem ? 'Female' : 'Male'} · ${S.profile.age} · ${Math.floor(S.profile.heightIn / 12)}′${r1(S.profile.heightIn % 12)}″ · grey "est" values are defaults until you measure them. Muscle lines sharpen as body fat drops and measurements grow.</p>`, { cls: 'c-wf' })}
       ${card('Weekly weigh-in', `${due ? `<div class="notice">Weigh-in due ${due === t ? 'today' : 'since ' + fmtDate(due, { weekday: 'long', month: 'short', day: 'numeric' })} — it's on your to-do list.</div>` : `<div class="notice ok">Up to date. Next weigh-in: ${fmtDate(nextWeighIn(addDays(t, 1)), { weekday: 'long', month: 'short', day: 'numeric' })}.</div>`}
         <div class="row2"><label class="fld"><span>Date</span><input type="date" value="${wDate}" data-ch="weighDate"></label></div>
         <div class="row3">${mField(wDate, 'weight')}${mField(wDate, 'waist')}${mField(wDate, 'neck')}${fem ? mField(wDate, 'hips') : ''}</div>
@@ -399,6 +399,7 @@ PAGES.body = () => {
       ${card('All measurements', `<div class="row2"><label class="fld"><span>Date</span><input type="date" value="${mDate}" data-ch="measureDate"></label></div>
         <div class="m-grid">${MEASURE_FIELDS.map(k => mField(mDate, k)).join('')}</div>
         <p class="muted small">Shoulders: ${esc(BM.shoulders.hint.toLowerCase())}. It’s one measurement around both shoulders, not each side.</p>
+        <p class="muted small">Lats: ${esc(BM.lats.hint.toLowerCase())}.</p>
         <p class="muted small">Submit any subset, any day. Placeholders show your latest value. Measurements feed the wireframe body.</p>`, { cls: 'span-all' })}
       ${card('Goals', `<div class="goals">${S.goals.map(goalRow).join('') || '<p class="muted">No goals yet.</p>'}</div>
         <div class="goal-add"><label class="fld grow"><span>Metric</span><select id="g-metric">${metricOptions('weight')}</select></label>

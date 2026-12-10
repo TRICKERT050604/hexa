@@ -288,6 +288,7 @@ const BODY_METRICS = [
   { key: 'neck', label: 'Neck', unit: 'in' },
   { key: 'shoulders', label: 'Shoulders (around)', unit: 'in', hint: 'Tape all the way around the body at the widest point of both shoulders, arms relaxed at your sides' },
   { key: 'chest', label: 'Chest', unit: 'in' },
+  { key: 'lats', label: 'Lats (under arms)', unit: 'in', hint: 'Tape around the upper back and chest just under the armpits, arms relaxed at your sides' },
   { key: 'hips', label: 'Hips', unit: 'in' },
   { key: 'biceps', label: 'Biceps', unit: 'in' },
   { key: 'triceps', label: 'Triceps', unit: 'in' },
@@ -301,8 +302,8 @@ const BM = Object.fromEntries(BODY_METRICS.map(m => [m.key, m]));
 
 // Default circumferences for the wireframe when nothing is measured yet
 const DEFAULT_BODY = {
-  male:   { neck: 15.5, chest: 40, waist: 34, hips: 39, biceps: 13, triceps: 13, forearm: 11, wrist: 7, thighs: 22, calves: 15, head: 22.5 },
-  female: { neck: 13, chest: 36, waist: 30, hips: 40, biceps: 11, triceps: 11, forearm: 9.5, wrist: 6, thighs: 22, calves: 14.5, head: 22 },
+  male:   { neck: 15.5, chest: 40, lats: 41, waist: 34, hips: 39, biceps: 13, triceps: 13, forearm: 11, wrist: 7, thighs: 22, calves: 15, head: 22.5 },
+  female: { neck: 13, chest: 36, lats: 34, waist: 30, hips: 40, biceps: 11, triceps: 11, forearm: 9.5, wrist: 6, thighs: 22, calves: 14.5, head: 22 },
 };
 
 /* Nutrition label (FDA standard Nutrition Facts) */
