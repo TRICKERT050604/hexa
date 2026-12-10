@@ -9,7 +9,8 @@ function render() {
   if (applyAutoTargets()) save();
   const tab = PAGES[S.ui.tab] ? S.ui.tab : 'home';
   document.body.classList.toggle('cyber', tab === 'activity' || tab === 'stats' || tab === 'body'); applyTheme();
-  document.getElementById('tabs').innerHTML = TABS.map(([k, l]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-tab="${k}">${l}</button>`).join('');
+  const need = tabNeeds();
+  document.getElementById('tabs').innerHTML = TABS.map(([k, l]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-tab="${k}" ${need[k] ? `title="${esc(need[k])}" aria-label="${l} — ${esc(need[k])}"` : ''}>${l}${need[k] ? '<i class="tab-dot"></i>' : ''}</button>`).join('');
   CHARTS = [];
   try { document.getElementById('main').innerHTML = PAGES[tab](); }
   catch (e) { console.error(e); document.getElementById('main').innerHTML = `<div class="page"><div class="card"><h3>Something broke rendering this page</h3><pre class="small">${esc(e.stack || e)}</pre></div></div>`; }
@@ -17,6 +18,19 @@ function render() {
   if (!SCAN.active) document.getElementById('modal').innerHTML = S.ui.settings || !S.profile.set ? settingsModal() : S.ui.finishLive && isLive() ? finishModal() : S.ui.waterPop && S.ui.tab === 'nutrition' ? waterModal() : S.ui.goalOpen && S.goals.some(g => g.id === S.ui.goalOpen) ? goalModal() : S.ui.feedback ? feedbackModal() : '';
   hydrateCharts();
   lastRenderDay = today();
+}
+/* ---------- blue dots: something on this tab is due ---------- */
+function tabNeeds() {
+  const t = today(), h = new Date().getHours(), n = {};
+  const occ = occurrences(t, t).filter(o => !o.log);
+  if (isLive()) n.activity = 'Workout in progress';
+  else if (occ.length) n.activity = `${occ.map(o => o.workout.name).join(', ')} scheduled today`;
+  if (weighInDue(t)) n.body = 'Weigh-in due';
+  if (!sleepFor(t) && h >= 5) n.sleep = 'Log last night’s sleep';
+  if (!S.foods.some(f => f.date === t) && h >= 10 && !isIncomplete(t)) n.nutrition = 'Nothing logged today';
+  const due = S.tasks.filter(x => !x.done && x.due && x.due <= t).length;
+  if (due) n.tasks = `${due} task${due === 1 ? '' : 's'} due`;
+  return n;
 }
 A.tab = el => { S.ui.tab = el.dataset.tab; save(); render(); window.scrollTo(0, 0); };
 

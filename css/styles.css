@@ -813,3 +813,6 @@ input[type=date], input[type=time] { min-width: 0; max-width: 100%; }
 .c-wsets .fb-row { grid-template-columns: 150px 52px 1fr 34px; }
 .c-wsets .fb-row span .tag { font-size: 10px; padding: 1px 6px; margin-left: 4px; }
 @media (max-width: 520px) { .c-wsets .fb-row { grid-template-columns: 112px 34px 1fr 26px; gap: 7px; font-size: 12.5px; } .c-wsets .fb-row.hd em { display: none; } }
+.tabs button { position: relative; }
+.tab-dot { position: absolute; top: 4px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: #3b9bf0; box-shadow: 0 0 0 2px var(--soft); }
+body.cyber .tab-dot { background: #6cb6ee; }
