@@ -275,6 +275,7 @@ function drawChart(o) {
   const nT = Math.min(6, Math.max(2, Math.round((x1 - x0) / 864e5) + 1));
   for (let i = 0; i < nT; i++) { const x = x0 + (x1 - x0) * i / (nT - 1); const d = new Date(x);
     s += `<text x="${sx(x)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === nT - 1 ? 'end' : 'middle'}" class="c-tick">${d.getMonth() + 1}/${d.getDate()}</text>`; }
+  if (o.today) { const tx = sx(xOf(o.today)); if (tx >= pl && tx <= W - pr) s += `<line x1="${tx}" x2="${tx}" y1="${pt}" y2="${H - pb}" class="c-today"/><text x="${tx + 4}" y="${pt + 10}" class="c-tick">today</text>`; }
   for (const g of goals) {
     const ax = g.axis || 'left'; if (!axes[ax]) continue; const y = sy(ax, g.value);
     s += `<line x1="${pl}" x2="${W - pr}" y1="${y}" y2="${y}" class="c-goal"/><text x="${ax === 'right' ? W - pr - 4 : pl + 4}" y="${y - 5}" text-anchor="${ax === 'right' ? 'end' : 'start'}" class="c-goal-t">${esc(g.label || 'Goal')}</text>`;
@@ -287,11 +288,12 @@ function drawChart(o) {
       const base = sy(ax, Math.max(axes[ax].a, 0));
       se.points.forEach((p, k) => { const [x, y] = pts[k]; s += `<rect x="${x - bw / 2}" y="${Math.min(y, base)}" width="${bw}" height="${Math.abs(base - y)}" rx="3" fill="${p.color || col}" opacity=".85"><title>${p.date}: ${fmtN(p.value, 1)}</title></rect>`; });
     } else {
-      s += `<path d="${pts.map((p, k) => (k ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}" class="c-line" stroke="${col}"/>`;
-      if (pts.length <= 90) pts.forEach((p, k) => s += `<circle cx="${p[0]}" cy="${p[1]}" r="3.2" fill="${col}" class="c-dot"><title>${se.points[k].date}: ${fmtN(se.points[k].value, 2)}</title></circle>`);
+      s += `<path d="${pts.map((p, k) => (k ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}" class="c-line" stroke="${col}" ${se.dash ? `stroke-dasharray="${se.dash}"` : ''}/>`;
+      if (se.dots === false) { /* plan / projection lines: no dots */ }
+      else if (pts.length <= 90) pts.forEach((p, k) => s += `<circle cx="${p[0]}" cy="${p[1]}" r="3.2" fill="${col}" class="c-dot"><title>${se.points[k].date}: ${fmtN(se.points[k].value, 2)}</title></circle>`);
     }
   });
   s += '</svg>';
-  const legend = series.length > 1 || hasR ? `<div class="c-legend">${series.map((se, i) => `<span><i style="background:${se.color || `var(--s${i + 1})`}"></i>${esc(se.name)}${hasR ? ` <em>(${se.axis === 'right' ? 'right' : 'left'} axis)</em>` : ''}</span>`).join('')}${goals.length ? '<span><i class="goal-sw"></i>Goal</span>' : ''}</div>` : '';
+  const legend = series.length > 1 || hasR ? `<div class="c-legend">${series.map((se, i) => `<span><i class="${se.dash ? 'dash' : ''}" style="${se.dash ? `border-color:${se.color || `var(--s${i + 1})`}` : `background:${se.color || `var(--s${i + 1})`}`}"></i>${esc(se.name)}${hasR ? ` <em>(${se.axis === 'right' ? 'right' : 'left'} axis)</em>` : ''}</span>`).join('')}${goals.length ? '<span><i class="goal-sw"></i>Goal</span>' : ''}</div>` : '';
   return s + legend;
 }

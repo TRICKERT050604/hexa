@@ -82,7 +82,7 @@ function goalsHome(t) {
     else if (p.wrongWay) { st = 'Moving away'; cls = 'under-t'; }
     else { st = 'Need more data'; cls = 'muted'; }
     const dl = g.deadline ? diffDays(g.deadline, t) : null;
-    return `<div class="hg"><div class="hg-top"><b>${esc(info.label.replace(' (est. 1RM)', ' 1RM'))}</b>${p.reached ? '' : feasPill(goalFeasibility(g))}<span class="small ${cls}">${st}</span></div>
+    return `<div class="hg clickable" data-act="openGoal" data-id="${g.id}" role="button"><div class="hg-top"><b>${esc(info.label.replace(' (est. 1RM)', ' 1RM'))}</b>${p.reached ? '' : feasPill(goalFeasibility(g))}<span class="small ${cls}">${st}</span></div>
       <div class="bar"><i class="ok" style="width:${prog * 100}%"></i></div>
       <div class="hg-meta"><span>${p.current != null ? fmtN(p.current, 1) : '—'} → <b>${fmtN(g.target, 1)}</b> ${info.unit}</span>${dl != null ? `<span class="deadline-t">${dl < 0 ? `${-dl}d past deadline` : dl === 0 ? 'Deadline today' : `${dl}d left`}</span>` : ''}</div></div>`;
   }).join('');
@@ -94,7 +94,7 @@ function goalsHome(t) {
   dls.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
   const when = d => { const n = diffDays(d, t); return n < 0 ? `<span class="late">${-n}d overdue</span>` : n === 0 ? '<b>Today</b>' : n === 1 ? 'Tomorrow' : n < 7 ? fmtDate(d, { weekday: 'short' }) : fmtDate(d, { month: 'short', day: 'numeric' }); };
   const dlHTML = dls.slice(0, 7).map(x => `<div class="hd-row"><span class="hd-when">${when(x.d)}</span><span class="ev ${x.cls}">${x.ic}</span><span class="hd-txt">${esc(x.txt)}</span></div>`).join('');
-  return `<div class="hg-wrap"><div><h4 class="hg-h">Goals</h4>${goals || `<p class="muted small">No goals yet. ${goLink('body', 'Set weight, body-fat, strength or endurance goals')}</p>`}</div>
+  return `${homeTrajectory()}<div class="hg-wrap"><div><h4 class="hg-h">Goals</h4>${goals || `<p class="muted small">No goals yet. ${goLink('body', 'Set weight, body-fat, strength or endurance goals')}</p>`}</div>
     <div><h4 class="hg-h">Upcoming deadlines</h4>${dlHTML || '<p class="muted small">Nothing due in the next three weeks.</p>'}${dls.length > 7 ? `<p class="small">${goLink('tasks', `${dls.length - 7} more on the calendar`)}</p>` : ''}</div></div>`;
 }
 
@@ -356,7 +356,7 @@ function goalRow(g) {
   else if (p.tooFar) proj = '<span class="muted">More than 10 years at current pace</span>';
   else proj = '<span class="muted">Need more data points</span>';
   const f = goalFeasibility(g);
-  return `<div class="goal"><div class="goal-top"><b>${esc(info.label)}</b>${p.reached ? '' : feasPill(f)}<button class="x" data-act="delGoal" data-id="${g.id}">×</button></div>
+  return `<div class="goal clickable" data-act="openGoal" data-id="${g.id}" role="button"><div class="goal-top"><b>${esc(info.label)}</b>${p.reached ? '' : feasPill(f)}<button class="x" data-act="delGoal" data-id="${g.id}">×</button></div>
     <div class="goal-nums">${fmtN(p.current, 1)} → <b>${fmtN(g.target, 1)}</b> ${unit}${p.ratePerWeek ? ` <span class="muted small">· ${p.ratePerWeek > 0 ? '+' : ''}${p.ratePerWeek} ${unit}/wk</span>` : ''}</div>
     <div class="bar"><i class="ok" style="width:${prog * 100}%"></i></div>
     <div class="goal-meta">${proj}${g.deadline ? `<span class="deadline-t">Deadline ${fmtDate(g.deadline, { month: 'short', day: 'numeric', year: 'numeric' })}</span>` : ''}</div>
@@ -428,7 +428,7 @@ A.addGoal = () => {
   if (!S.ui.bodyChart.includes(metric)) S.ui.bodyChart.push(metric);
   save(); render(); const f = goalFeasibility(S.goals.at(-1)); toast(f?.level != null ? `Goal added · difficulty: ${f.label}` : 'Goal added');
 };
-A.delGoal = el => { if (!confirm('Delete this goal?')) return; S.goals = S.goals.filter(g => g.id !== el.dataset.id); save(); render(); };
+A.delGoal = el => { if (!confirm('Delete this goal?')) return; S.goals = S.goals.filter(g => g.id !== el.dataset.id); if (S.ui.goalOpen === el.dataset.id) S.ui.goalOpen = null; save(); render(); };
 A.toggleChart = el => { const k = el.dataset.k; const a = S.ui.bodyChart; const i = a.indexOf(k); if (i >= 0) a.splice(i, 1); else a.push(k); save(); render(); };
 
 /* ======================= TASKS + CALENDAR ======================= */

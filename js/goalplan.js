@@ -113,3 +113,78 @@ function autoTargetsCard() {
     ${on ? '<p class="muted small">Updates on its own as your weight, workouts and deadline change. Typing your own calorie or macro goal turns this off.</p>' : '<p class="muted small">Off — your own goals below are used.</p>'}</div>`;
 }
 C.nutAuto = el => { S.nutritionAuto = el.checked; applyAutoTargets(); save(); render(); toast(el.checked ? 'Targets now follow your goal' : 'Using your own targets'); };
+
+/* ---------- trajectory: planned path vs actual ---------- */
+function goalPlan(g) { // straight line from where you started to the target at the deadline
+  const ser = metricSeries(g.metric); if (!ser.length) return null;
+  const from = g.created && g.created <= ser.at(-1).date ? g.created : ser[0].date;
+  const start = g.start ?? (ser.find(p => p.date >= from) || ser[0]).value, target = num(g.target);
+  let end = g.deadline;
+  if (!end && (g.metric === 'weight' || g.metric === 'bodyFat')) { // no deadline: steady default pace
+    const a = goalAsWeight(g); if (a) { const pace = a.cur * (a.goalW < a.cur ? DEFAULT_LOSS : DEFAULT_GAIN) / 100; end = addDays(from, Math.ceil(Math.abs(a.goalW - (g.metric === 'weight' ? start : a.cur)) / pace * 7)); }
+  }
+  if (!end || end <= from) return { from, start, target, end: null, ser };
+  const at = d => start + (target - start) * clamp(diffDays(d, from) / diffDays(end, from), 0, 1);
+  return { from, start, target, end, at, ser };
+}
+function trajectoryChart(g, height = 240) {
+  const info = metricInfo(g.metric), P = goalPlan(g), p = projectGoal(g);
+  if (!P) return `<div class="empty-chart">Log ${esc(info.label.toLowerCase())} to see your trajectory.</div>`;
+  const shown = P.ser.filter(x => x.date >= addDays(P.from, -14));
+  const series = [{ name: 'Actual', points: shown.length ? shown : P.ser.slice(-1), color: 'var(--s1)' }];
+  if (P.end) series.push({ name: g.deadline ? 'Plan to hit the deadline' : 'Steady-pace plan', points: [{ date: P.from, value: r1(P.start) }, { date: P.end, value: num(g.target) }], color: 'var(--muted)', dash: '6 5', dots: false });
+  if (p.projected && !p.reached) series.push({ name: 'Current trend', points: [{ date: P.ser.at(-1).date, value: P.ser.at(-1).value }, { date: p.projected, value: num(g.target) }], color: 'var(--s2)', dash: '2 4', dots: false });
+  return lineChart({ series, goals: [{ value: num(g.target), label: `Goal ${fmtN(g.target, 1)}` }], height, today: today(), xTo: P.end && P.end > today() ? P.end : today(), empty: 'No data yet' });
+}
+function planStatus(g) { // ahead / behind the planned line today
+  const P = goalPlan(g), info = metricInfo(g.metric); if (!P?.at) return '';
+  const cur = P.ser.at(-1), want = P.at(cur.date), diff = cur.value - want, down = num(g.target) < P.start;
+  const good = down ? diff <= 0 : diff >= 0, amt = Math.abs(diff);
+  if (amt < (info.unit === 'lb' ? 0.3 : 0.1)) return `<span class="ok-t">Right on plan</span>`;
+  return `<span class="${good ? 'ok-t' : 'over-t'}">${fmtN(amt, 1)} ${info.unit} ${good ? 'ahead of' : 'behind'} plan</span> <span class="muted small">(plan says ${fmtN(want, 1)} on ${fmtDate(cur.date, { month: 'short', day: 'numeric' })})</span>`;
+}
+
+/* ---------- goal detail sheet ---------- */
+function goalModal() {
+  const g = S.goals.find(x => x.id === S.ui.goalOpen); if (!g) return '';
+  const info = metricInfo(g.metric), p = projectGoal(g), f = goalFeasibility(g), P = goalPlan(g);
+  let prog = 0; if (p.current != null && p.start != null && p.target !== p.start) prog = clamp((p.current - p.start) / (p.target - p.start), 0, 1); if (p.reached) prog = 1;
+  const dl = g.deadline ? diffDays(g.deadline, today()) : null;
+  const body = g.metric === 'weight' || g.metric === 'bodyFat', pg = planGoal();
+  const proj = p.reached ? '<span class="ok-t">✓ Reached</span>' : p.projected ? `<span class="${g.deadline && p.projected > g.deadline ? 'over-t' : 'proj-t'}">Current trend hits it ${fmtDate(p.projected, { month: 'short', day: 'numeric', year: 'numeric' })}</span>` : p.wrongWay ? '<span class="under-t">Trend is moving away from the goal</span>' : '<span class="muted">Log a few more entries for a trend</span>';
+  return `<div class="overlay" data-act="closeGoal"><div class="modal goal-modal" data-stop="1">
+    <div class="card-h"><h3>${esc(info.label)}</h3>${p.reached ? '' : feasPill(f)}<button class="x" data-act="closeGoal" aria-label="Close">×</button></div>
+    <div class="gm-stats"><div><span>Start</span><b>${P ? fmtN(P.start, 1) : '—'}</b></div><div><span>Now</span><b>${p.current != null ? fmtN(p.current, 1) : '—'}</b></div><div><span>Goal</span><b>${fmtN(g.target, 1)}</b></div><div><span>${dl == null ? 'Deadline' : dl < 0 ? 'Past due' : 'Days left'}</span><b>${dl == null ? '—' : Math.abs(dl)}</b></div></div>
+    <div class="bar"><i class="ok" style="width:${prog * 100}%"></i></div>
+    <p class="small gm-line">${planStatus(g) || proj}${planStatus(g) ? ` · ${proj}` : ''}${p.ratePerWeek ? ` · <span class="muted">${p.ratePerWeek > 0 ? '+' : ''}${p.ratePerWeek} ${info.unit}/wk lately</span>` : ''}</p>
+    <h4 class="fb-h">Trajectory vs actual</h4>
+    ${trajectoryChart(g)}
+    ${!p.reached && f?.note ? `<h4 class="fb-h">Difficulty</h4><p class="small">${feasPill(f)} ${esc(f.note)}</p>` : ''}
+    ${body ? `<h4 class="fb-h">Nutrition</h4>${pg?.id === g.id ? autoTargetsCard() : pg ? `<p class="muted small">Your targets currently follow your other goal (${esc(metricInfo(pg.metric).label)} → ${fmtN(pg.target, 1)}), which has the earlier deadline.</p>` : autoTargetsCard()}` : ''}
+    <h4 class="fb-h">Edit goal</h4>
+    <div class="row2"><label class="fld"><span>Target (${info.unit})</span><input type="number" step="any" inputmode="decimal" value="${g.target}" data-ch="goalEdit" data-f="target"></label>
+      <label class="fld"><span>Deadline</span><input type="date" value="${g.deadline || ''}" data-ch="goalEdit" data-f="deadline"></label></div>
+    <div class="row-end"><button class="btn ghost danger" data-act="delGoal" data-id="${g.id}">Delete goal</button><button class="btn primary" data-act="closeGoal">Done</button></div>
+  </div></div>`;
+}
+A.openGoal = (el, e) => { if (e?.target.closest('.x')) return; S.ui.goalOpen = el.dataset.id; save(); render(); };
+A.closeGoal = (el, e) => { if (e && e.target.closest('[data-stop]') && !e.target.closest('[data-act=closeGoal]')) return; S.ui.goalOpen = null; save(); render(); };
+C.goalEdit = el => {
+  const g = S.goals.find(x => x.id === S.ui.goalOpen); if (!g) return;
+  if (el.dataset.f === 'target') { const v = num(el.value); if (v == null) return; g.target = v; } else g.deadline = el.value || null;
+  save(); render(); const f = goalFeasibility(g); if (f?.level != null) toast(`Difficulty now: ${f.label}`);
+};
+
+/* ---------- Home: featured goal trajectory ---------- */
+function homeTrajectory() {
+  const open = S.goals.filter(g => !projectGoal(g).reached && metricSeries(g.metric).length); if (!open.length) return '';
+  const pick = open.find(g => g.id === S.ui.homeGoal) || open.find(g => g.id === planGoal()?.id) || open[0];
+  const info = metricInfo(pick.metric);
+  return `<div class="hg-traj">
+    ${open.length > 1 ? `<div class="chips wrap">${open.map(g => `<button class="chip sel ${g.id === pick.id ? 'on' : ''}" data-act="homeGoal" data-id="${g.id}">${esc(metricInfo(g.metric).label.replace(' (est. 1RM)', ' 1RM'))}</button>`).join('')}</div>` : ''}
+    <div class="hg-traj-h"><b>${esc(info.label.replace(' (est. 1RM)', ' 1RM'))}: trajectory vs actual</b><button class="link" data-act="openGoal" data-id="${pick.id}">Details →</button></div>
+    <p class="small hg-traj-s">${planStatus(pick) || '<span class="muted">Add a deadline to see a planned path.</span>'}</p>
+    ${trajectoryChart(pick, 170)}
+  </div>`;
+}
+A.homeGoal = el => { S.ui.homeGoal = el.dataset.id; save(); render(); };

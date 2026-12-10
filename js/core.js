@@ -329,7 +329,7 @@ function projectGoal(goal) {
   const n = xs.length, mx = xs.reduce((a, b) => a + b) / n, my = ys.reduce((a, b) => a + b) / n;
   let sxy = 0, sxx = 0; for (let i = 0; i < n; i++) { sxy += (xs[i] - mx) * (ys[i] - my); sxx += (xs[i] - mx) ** 2; }
   if (!sxx) return res;
-  const slope = sxy / sxx; res.ratePerWeek = r1(slope * 7 * 10) / 10;
+  const slope = sxy / sxx; res.ratePerWeek = Math.round(slope * 7 * 100) / 100;
   if ((wantUp && slope <= 0) || (!wantUp && slope >= 0)) { res.wrongWay = true; return res; }
   const intercept = my - slope * mx; const xT = (target - intercept) / slope;
   const days = Math.ceil(xT);
