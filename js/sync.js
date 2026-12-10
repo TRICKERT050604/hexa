@@ -140,7 +140,7 @@ if (typeof window !== 'undefined') {
   var syncStateHTML = (msg) => { const c = syncCfg(); if (!c) return ''; if (msg) return `<span class="sync-dot busy"></span>${esc(msg)}`;
     return c.err ? `<span class="sync-dot err"></span><span>${esc(c.err)}</span>` : `<span class="sync-dot ok"></span>Synced ${c.last ? ago(c.last) : '—'} · ${esc(c.repo)}`; };
 
-  const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new?name=Hexa%20sync&description=Lets%20the%20Hexa%20app%20sync%20between%20devices&target_name=TRICKERT050604&expires_in=none&contents=write';
+  const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new';
   var syncSettingsHTML = (first) => {
     const c = syncCfg();
     if (c) return `<hr><h4>Sync between devices</h4>
