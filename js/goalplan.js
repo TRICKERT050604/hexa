@@ -93,14 +93,26 @@ function applyAutoTargets() {
   for (const k of ['calories', 'protein', 'carbs', 'fat']) if (G[k] !== t[k]) { G[k] = t[k]; ch = true; }
   return ch;
 }
+// plain-language reasons the targets can't follow a goal
+function autoBlockers() {
+  const body = S.goals.filter(g => g.metric === 'weight' || g.metric === 'bodyFat');
+  if (!body.length) return ['Add a <b>weight</b> or <b>body fat</b> goal (ideally with a deadline) on the Body tab.'];
+  const out = [], fem = S.profile.sex === 'female';
+  if (!measuredWeight()) out.push('Log your <b>weight</b> — targets are built from your current weight.');
+  if (body.some(g => g.metric === 'bodyFat') && !latestMeasure('bodyFat')) {
+    const miss = ['waist', 'neck', ...(fem ? ['hips'] : [])].filter(k => !latestMeasure(k)).map(k => `<b>${k}</b>`);
+    out.push(`Body fat can’t be calculated yet${miss.length ? ` — log your ${miss.join(' and ')} on the Body tab` : ''} (it uses waist, neck${fem ? ', hips' : ''} and height).`);
+  }
+  for (const g of body) { const p = projectGoal(g); if (p.reached) out.push(`Your ${metricInfo(g.metric).label.toLowerCase()} goal (${fmtN(g.target, 1)}) is already reached — current ${fmtN(p.current, 1)}.`); }
+  if (g0bad()) out.push('A body fat goal must be between 3 and 60%.');
+  return out.length ? out : ['Log a few more measurements.'];
+}
+const g0bad = () => S.goals.some(g => g.metric === 'bodyFat' && !(num(g.target) >= 3 && num(g.target) <= 60));
 function autoTargetsCard() {
   const on = S.nutritionAuto !== false, t = autoTargets();
   const toggle = `<label class="check"><input type="checkbox" ${on ? 'checked' : ''} data-ch="nutAuto"> Update calories &amp; macros from my goal</label>`;
-  if (!t) {
-    const hasGoal = S.goals.some(g => g.metric === 'weight' || g.metric === 'bodyFat');
-    return `<div class="auto-t">${toggle}<p class="muted small">${hasGoal && !measuredWeight() ? 'Log your weight on the Body tab and your targets will be set from your goal.' : hasGoal ? 'Your weight/body-fat goal is reached or needs more data (body fat needs weight, waist and neck).' : 'Set a weight or body-fat goal (with a deadline) on the Body tab and your calorie, protein, carb and fat targets will follow it automatically.'}</p>
-      <button class="link" data-act="tab" data-tab="body">Go to goals →</button></div>`;
-  }
+  if (!t) return `<div class="auto-t">${toggle}<p class="small"><b>Not following a goal yet:</b></p><ul class="muted small auto-why">${autoBlockers().map(x => `<li>${x}</li>`).join('')}</ul>
+      <button class="link" data-act="tab" data-tab="body">Go to the Body tab →</button></div>`;
   const g = t.goal, info = metricInfo(g.metric), dir = t.perWk < 0 ? 'lose' : 'gain';
   return `<div class="auto-t ${on ? '' : 'off'}">${toggle}
     <div class="auto-nums"><div><span>Calories</span><b>${fmtN(t.calories)}</b></div><div><span>Protein</span><b>${t.protein}g</b></div><div><span>Carbs</span><b>${t.carbs}g</b></div><div><span>Fat</span><b>${t.fat}g</b></div></div>
