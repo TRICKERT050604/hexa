@@ -126,6 +126,7 @@ A.resetData = () => { if (!confirm(syncCfg() ? 'Erase ALL data? Sync is on, so t
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
   if (!e.target.closest('.search')) document.querySelectorAll('.search.open').forEach(b => b.classList.remove('open'));
+  const pick = e.target.closest('.add-date input'); if (pick) { try { pick.showPicker(); } catch (_) {} }
   if (!el) return; const fn = A[el.dataset.act]; if (fn) { if (el.tagName === 'A') e.preventDefault(); fn(el, e); }
 });
 document.addEventListener('input', e => { const el = e.target.closest('[data-in]'); if (el && I[el.dataset.in]) I[el.dataset.in](el, e); });

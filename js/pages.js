@@ -34,7 +34,7 @@ function todoRow(x, compact) {
   if (x.auto === 'workout') return `<div class="todo auto"><button class="cb ${x.done ? 'on' : ''}" data-act="${x.done ? 'unlogOcc' : 'quickLog'}" data-sched="${x.occ.sched.id}" data-date="${x.occ.date}" aria-label="Complete"></button><div class="todo-t"><b>${esc(x.title)}</b><span>${x.sub}</span></div><span class="tag act">Workout</span></div>`;
   if (x.auto === 'weighin') return `<div class="todo auto"><button class="cb" data-act="tab" data-tab="body" aria-label="Go to weigh-in"></button><div class="todo-t"><b>${esc(x.title)}</b><span>${x.sub}</span></div><span class="tag body">Body</span></div>`;
   const subs = x.subs || []; const sd = subs.filter(s => s.done).length;
-  return `<div class="todo"><button class="cb ${x.done ? 'on' : ''}" data-act="toggleTask" data-id="${x.id}" aria-label="Done"></button><div class="todo-t"><b>${esc(x.title)}</b><span>${x.due ? dueLabel(x.due) : ''}${subs.length ? `${x.due ? ' · ' : ''}${sd}/${subs.length} subtasks` : ''}</span></div></div>`;
+  return `<div class="todo"><button class="cb ${x.done ? 'on' : ''}" data-act="toggleTask" data-id="${x.id}" aria-label="Done"></button><div class="todo-t"><b>${esc(x.title)}</b><span>${x.due ? dueLabel(x.due) : '<span class="roll">↻ Rolling</span>'}${subs.length ? ` · ${sd}/${subs.length} subtasks` : ''}</span></div></div>`;
 }
 function dueLabel(d) { const n = diffDays(d, today()); return n === 0 ? 'Due today' : n === 1 ? 'Due tomorrow' : n < 0 ? `<span class="late">Overdue · ${fmtDate(d)}</span>` : `Due ${fmtDate(d, { weekday: 'short', month: 'short', day: 'numeric' })}`; }
 function top3() {
@@ -518,7 +518,8 @@ function taskItem(t) {
   return `<div class="task ${t.done ? 'done' : ''}">
     <div class="task-row"><button class="cb ${t.done ? 'on' : ''}" data-act="toggleTask" data-id="${t.id}"></button>
       <input class="task-title" value="${esc(t.title)}" data-ch="taskTitle" data-id="${t.id}">
-      <input class="task-due" type="date" value="${t.due || ''}" data-ch="taskDue" data-id="${t.id}" title="Due date">
+      ${t.due || t.done ? `<input class="task-due" type="date" value="${t.due || ''}" data-ch="taskDue" data-id="${t.id}" title="Due date (clear it to make the task rolling)">`
+        : `<label class="task-due add-date" title="Give this rolling task a date">+ Date<input type="date" value="" data-ch="taskDue" data-id="${t.id}" aria-label="Add a due date"></label>`}
       <button class="sub-tog ${open ? 'on' : ''}" data-act="openTask" data-id="${t.id}">${subs.length ? `${subs.filter(s => s.done).length}/${subs.length}` : '+'} <span>subtasks</span></button>
       <button class="x" data-act="delTask" data-id="${t.id}">×</button></div>
     ${open ? `<div class="subs">${subs.map(s => `<div class="sub"><button class="cb sm ${s.done ? 'on' : ''}" data-act="toggleSub" data-id="${t.id}" data-sid="${s.id}"></button><input value="${esc(s.title)}" data-ch="subTitle" data-id="${t.id}" data-sid="${s.id}"><button class="x" data-act="delSub" data-id="${t.id}" data-sid="${s.id}">×</button></div>`).join('')}
@@ -526,13 +527,17 @@ function taskItem(t) {
 }
 PAGES.tasks = () => {
   const auto = autoTasks(today()); const open = S.tasks.filter(t => !t.done).sort((a, b) => (a.due || '9999') < (b.due || '9999') ? -1 : (a.due || '9999') > (b.due || '9999') ? 1 : a.t - b.t);
+  const dated = open.filter(t => t.due), rolling = open.filter(t => !t.due);
   const done = S.tasks.filter(t => t.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
   return `<div class="page">
     <div class="page-head"><div><p class="eyebrow">Tasks</p><h1>${open.length + auto.filter(a => !a.done).length} open</h1></div></div>
     <div class="grid tasks-grid">
-      ${card('To-do', `<div class="add-row big"><input id="new-task" placeholder="Add a task…" data-enter="addTask"><input id="new-due" type="date" title="Due date (optional)"><button class="btn primary" data-act="addTask">Add</button></div>
+      ${card('To-do', `<div class="add-row big"><input id="new-task" placeholder="Add a task…" data-enter="addTask"><input id="new-due" type="date" title="Due date — leave blank for a rolling task" aria-label="Due date (optional)"><button class="btn primary" data-act="addTask">Add</button></div>
+        <p class="muted small add-hint">Leave the date blank for a <b>rolling</b> task — something that just needs doing. You can give it a date any time.</p>
         ${auto.length ? `<div class="t-sec"><h4>From your calendar · today</h4>${auto.map(a => todoRow(a)).join('')}</div>` : ''}
-        <div class="t-sec">${open.map(taskItem).join('') || '<p class="muted">No open tasks.</p>'}</div>
+        ${dated.length ? `<div class="t-sec"><h4>Dated</h4>${dated.map(taskItem).join('')}</div>` : ''}
+        ${rolling.length ? `<div class="t-sec"><h4>↻ Rolling · no date</h4>${rolling.map(taskItem).join('')}</div>` : ''}
+        ${open.length ? '' : '<div class="t-sec"><p class="muted">No open tasks.</p></div>'}
         ${done.length ? `<details class="t-sec"><summary>Completed (${done.length})</summary>${done.slice(0, 30).map(taskItem).join('')}<button class="btn sm ghost" data-act="clearDone">Clear completed</button></details>` : ''}`, { cls: 'c-list' })}
       ${card('Calendar', calendar(), { cls: 'c-cal' })}
     </div></div>`;
