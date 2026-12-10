@@ -116,7 +116,9 @@ function bodySVG() {
   const upper = Math.max(M.biceps, M.triceps), upperW = upper / PI * (male ? 1.0 : 0.95), deltW = upper / PI * (male ? 1.32 : 1.25);
   const foreW = M.forearm / PI * (male ? 1.04 : 1), wristW = M.wrist / PI * 1.1, thighW = M.thighs / PI * (male ? 1.0 : 0.95), calfW = M.calves / PI;
   const kneeW = calfW * 0.84, ankleW = wristW * 1.2, footW = fem ? 3.3 : 3.9;
-  const shoulderW = Math.max(M.chest * (fem ? 0.41 : 0.48), hipW * 1.05), acro = shoulderW - deltW * (male ? 0.8 : 0.85);
+  const shM = latestMeasure('shoulders'); measured.shoulders = !!shM;
+  const shoulderW = shM ? clamp(shM.value / 2.6, hipW * 0.85, M.chest * 0.62) : Math.max(M.chest * (fem ? 0.41 : 0.48), hipW * 1.05), acro = shoulderW - deltW * (male ? 0.8 : 0.85);
+  M.shoulders = shM ? shM.value : shoulderW * 2.6;
   const lerp = (a, b, t) => a + (b - a) * t;
   const interp = (arr, u) => { for (let i = 0; i < arr.length - 1; i++) if (u <= arr[i + 1][0]) return lerp(arr[i][1], arr[i + 1][1], clamp((u - arr[i][0]) / (arr[i + 1][0] - arr[i][0]), 0, 1)); return arr[arr.length - 1][1]; };
   const torsoSt = male
@@ -205,6 +207,7 @@ function bodySVG() {
   const at = (st, u) => { const y = Y(u); for (let i = 0; i < st.length - 1; i++) { const p = st[i], q = st[i + 1]; if (y >= p.y && y <= q.y) { const t = (y - p.y) / (q.y - p.y || 1); return { x: lerp(p.x, q.x, t), y, w: lerp(p.w, q.w, t) }; } } return st[0]; };
   call('HEAD', 'head', cx + hw / 2, y0 + hh * 0.45, 1);
   call('NECK', 'neck', cx - X(neckW) / 2, Y(1.05), -1);
+  call('SHOULDERS', 'shoulders', cx + X(shoulderW) / 2, Y(1.5), 1);
   call('CHEST', 'chest', cx - X(chestW) * 0.22, Y(2.0), -1);
   { const p = at(arms[0], 2.5); call('TRICEPS', 'triceps', p.x - p.w / 2, p.y, -1); }
   call('WAIST', 'waist', cx - X(waistW) / 2, Y(2.95), -1);

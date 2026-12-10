@@ -319,10 +319,10 @@ A.delSleep = el => { S.sleep = S.sleep.filter(s => s.id !== el.dataset.id); save
 C.sleepGoal = el => { S.sleepGoal[el.dataset.f] = el.dataset.f === 'hours' ? (num(el.value) || 8) : el.value; save(); render(); };
 
 /* ======================= BODY ======================= */
-const MEASURE_FIELDS = ['weight', 'neck', 'chest', 'waist', 'hips', 'biceps', 'triceps', 'forearm', 'wrist', 'thighs', 'calves', 'head'];
+const MEASURE_FIELDS = ['weight', 'neck', 'shoulders', 'chest', 'waist', 'hips', 'biceps', 'triceps', 'forearm', 'wrist', 'thighs', 'calves', 'head'];
 function mField(date, key, extra = '') {
   const m = S.measurements.find(x => x.date === date && x.key === key); const last = latestMeasure(key);
-  return `<label class="fld m-fld ${extra}"><span>${BM[key].label}${key === 'bodyFat' && m?.auto ? ' <em class="muted">(calc)</em>' : ''}</span><span class="nf-in"><input type="number" inputmode="decimal" step="any" min="0" value="${m ? m.value : ''}" placeholder="${last ? fmtN(last.value, 1) : ''}" data-ch="measure" data-date="${date}" data-k="${key}"><em>${BM[key].unit}</em></span></label>`;
+  return `<label class="fld m-fld ${extra}" ${BM[key].hint ? `title="${esc(BM[key].hint)}"` : ''}><span>${BM[key].label}${key === 'bodyFat' && m?.auto ? ' <em class="muted">(calc)</em>' : ''}</span><span class="nf-in"><input type="number" inputmode="decimal" step="any" min="0" value="${m ? m.value : ''}" placeholder="${last ? fmtN(last.value, 1) : ''}" data-ch="measure" data-date="${date}" data-k="${key}"><em>${BM[key].unit}</em></span></label>`;
 }
 function recalcBF(date) { // always calculated (U.S. Navy method), never entered by hand
   const asOf = k => latestMeasure(k, date)?.value;
@@ -393,6 +393,7 @@ PAGES.body = () => {
       ${card('Latest', latestRows ? `<table class="tbl"><tbody>${latestRows}</tbody></table>` : '<p class="muted">No measurements yet.</p>', { cls: 'c-latest' })}
       ${card('All measurements', `<div class="row2"><label class="fld"><span>Date</span><input type="date" value="${mDate}" data-ch="measureDate"></label></div>
         <div class="m-grid">${MEASURE_FIELDS.map(k => mField(mDate, k)).join('')}</div>
+        <p class="muted small">Shoulders: ${esc(BM.shoulders.hint.toLowerCase())}. It’s one measurement around both shoulders, not each side.</p>
         <p class="muted small">Submit any subset, any day. Placeholders show your latest value. Measurements feed the wireframe body in Activity.</p>`, { cls: 'span-all' })}
       ${card('Goals', `<div class="goals">${S.goals.map(goalRow).join('') || '<p class="muted">No goals yet.</p>'}</div>
         <div class="goal-add"><label class="fld grow"><span>Metric</span><select id="g-metric">${metricOptions('weight')}</select></label>
