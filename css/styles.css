@@ -843,3 +843,7 @@ body.cyber .tab-dot { background: #6cb6ee; }
 .sz-l { font-size: 13px; margin: 3px 0; }
 .sz-basis { margin-top: 8px; font: 500 11.5px var(--mono); color: var(--muted); }
 .sz-basis em { font-style: normal; opacity: .7; }
+
+/* exercise calories added to the day's target */
+.ring-ex { color: var(--mint-d, var(--ink)); margin-top: 4px; }
+.ex-add { display: inline-block; margin-left: 4px; font-size: 11.5px; font-weight: 700; color: var(--mint-d, var(--ink)); }

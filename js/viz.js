@@ -10,8 +10,8 @@ const RING_DEF = [
   { k: 'fat', label: 'Fat', unit: 'g', cls: 'fat' },
 ];
 
-function ringsSVG(t, size = 220) {
-  const g = nutGoals(); const sw = 17, gap = 4; const c = size / 2;
+function ringsSVG(t, size = 220, date = today()) {
+  const g = nutGoals(date); const sw = 17, gap = 4; const c = size / 2;
   let out = `<svg class="rings" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="Nutrition rings">`;
   RING_DEF.forEach((d, i) => {
     const r = c - sw / 2 - 2 - i * (sw + gap); const C = 2 * Math.PI * r;
@@ -25,7 +25,7 @@ function ringsSVG(t, size = 220) {
 }
 
 function ringsBlock(date, size = 210) {
-  const t = dayTotals(date); const g = nutGoals();
+  const t = dayTotals(date); const g = nutGoals(date);
   const legend = RING_DEF.map(d => {
     const v = t[d.k] || 0, goal = num(g[d.k]); const diff = goal ? v - goal : null;
     const tag = goal == null ? '' : diff > goal * 0.05 ? `<span class="tag over">+${fmtN(diff)} over</span>` : diff < -goal * 0.05 ? `<span class="tag under">${fmtN(-diff)} left</span>` : `<span class="tag ok">on target</span>`;
@@ -34,7 +34,8 @@ function ringsBlock(date, size = 210) {
   const blocked = !g._auto && S.nutritionAuto !== false && S.goals.some(x => x.metric === 'weight' || x.metric === 'bodyFat');
   const src = g._auto ? `<button class="link small ring-src" data-act="tab" data-tab="nutrition">◎ Targets set from your ${esc(metricInfo(autoNow().goal.metric).label.toLowerCase())} goal</button>`
     : blocked ? `<div class="ring-src warn small"><b>Not using your goal yet:</b> ${autoBlockers().join(' ')}</div>` : '';
-  return `<div class="rings-wrap">${ringsSVG(t, size)}<div class="ring-legend">${legend}${src}</div></div>`;
+  const exl = g._ex ? `<div class="ring-ex small">🔥 +${fmtN(g._ex)} kcal from ${date === today() ? 'today’s' : 'that day’s'} workout${S.logs.filter(l => l.date === date).length > 1 ? 's' : ''} added to your target</div>` : '';
+  return `<div class="rings-wrap">${ringsSVG(t, size, date)}<div class="ring-legend">${legend}${exl}${src}</div></div>`;
 }
 
 /* ---------- Hexagon stat spread ---------- */

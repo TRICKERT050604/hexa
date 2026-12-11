@@ -66,10 +66,14 @@ function planGoal() { // the weight / body-fat goal nutrition follows: earliest 
   c.sort((a, b) => (a.deadline || '9999') < (b.deadline || '9999') ? -1 : (a.deadline || '9999') > (b.deadline || '9999') ? 1 : 0);
   return c[0] || null;
 }
-function maintenanceKcal() {
-  const bmr = rmrPerMin() * 1440, from = addDays(today(), -28);
-  const ex = S.logs.filter(l => l.date > from && l.date <= today()).reduce((a, l) => a + (l.kcal || 0), 0) / 28;
-  return { bmr, exercise: ex, total: bmr * 1.3 + ex }; // 1.3 = daily life (NEAT + digestion); workouts added from your logs
+function maintenanceKcal() { // without exercise: workouts are added to each day's target as you log them
+  const bmr = rmrPerMin() * 1440;
+  return { bmr, total: bmr * 1.3 }; // 1.3 = daily life (walking around, digestion)
+}
+// calories a day's logged workouts earned back: what they burned beyond the resting calories you'd burn anyway
+function exerciseEarned(date = today()) {
+  if (S.exerciseEatBack === false) return 0;
+  return Math.round(S.logs.filter(l => l.date === date).reduce((a, l) => a + Math.max(0, (l.kcal || 0) - rmrPerMin() * (num(l.duration) || 0)), 0));
 }
 function autoTargets() {
   const g = planGoal(); if (!g) return null;
@@ -90,10 +94,16 @@ function autoTargets() {
 // the targets every tracker uses: goal-based when auto is on, otherwise your own
 let AUTO_MEMO;
 const autoNow = () => AUTO_MEMO === undefined ? (AUTO_MEMO = autoTargets()) : AUTO_MEMO;
-function nutGoals() {
+function nutGoals(date = today()) {
   const G = S.nutritionGoals, t = S.nutritionAuto !== false ? autoNow() : null;
-  return t ? { ...G, calories: t.calories, protein: t.protein, carbs: t.carbs, fat: t.fat, _auto: true } : G;
+  const base = t ? { ...G, calories: t.calories, protein: t.protein, carbs: t.carbs, fat: t.fat, _auto: true } : { ...G };
+  const ex = num(base.calories) ? exerciseEarned(date) : 0;
+  if (!ex) return { ...base, _base: base, _ex: 0 };
+  // exercise calories raise the day's budget; the extra goes to carbs (training fuel)
+  return { ...base, calories: num(base.calories) + ex, carbs: num(base.carbs) != null ? num(base.carbs) + Math.round(ex / 4) : base.carbs, _base: base, _ex: ex };
 }
+const eatBackToggle = () => `<label class="check"><input type="checkbox" ${S.exerciseEatBack !== false ? 'checked' : ''} data-ch="eatBack"> Add exercise calories to that day’s target</label>`;
+C.eatBack = el => { S.exerciseEatBack = el.checked; save(); render(); toast(el.checked ? 'Workouts now add to your daily calories' : 'Workouts no longer change your daily calories'); };
 function applyAutoTargets() {
   AUTO_MEMO = undefined;
   if (S.nutritionAuto === false) return false;
@@ -119,15 +129,16 @@ const g0bad = () => S.goals.some(g => g.metric === 'bodyFat' && !(num(g.target) 
 function autoTargetsCard() {
   const on = S.nutritionAuto !== false, t = autoTargets();
   const toggle = `<label class="check"><input type="checkbox" ${on ? 'checked' : ''} data-ch="nutAuto"> Update calories &amp; macros from my goal</label>`;
-  if (!t) return `<div class="auto-t">${toggle}<p class="small"><b>Not following a goal yet:</b></p><ul class="muted small auto-why">${autoBlockers().map(x => `<li>${x}</li>`).join('')}</ul>
+  if (!t) return `<div class="auto-t">${toggle}${eatBackToggle()}<p class="small"><b>Not following a goal yet:</b></p><ul class="muted small auto-why">${autoBlockers().map(x => `<li>${x}</li>`).join('')}</ul>
       <button class="link" data-act="tab" data-tab="body">Go to the Body tab →</button></div>`;
   const g = t.goal, info = metricInfo(g.metric), dir = t.perWk < 0 ? 'lose' : 'gain';
-  return `<div class="auto-t ${on ? '' : 'off'}">${toggle}
+  return `<div class="auto-t ${on ? '' : 'off'}">${toggle}${eatBackToggle()}
     <div class="auto-nums"><div><span>Calories</span><b>${fmtN(t.calories)}</b></div><div><span>Protein</span><b>${t.protein}g</b></div><div><span>Carbs</span><b>${t.carbs}g</b></div><div><span>Fat</span><b>${t.fat}g</b></div></div>
     <p class="small">Following <b>${esc(info.label)} → ${fmtN(g.target, 1)} ${info.unit}</b>${g.deadline ? ` by ${fmtDate(g.deadline, { month: 'short', day: 'numeric', year: 'numeric' })}` : ' (no deadline — steady pace)'} ${feasPill(goalFeasibility(g))}</p>
     <ul class="muted small auto-why">
       <li>Pace: ${dir} ${fmtN(Math.abs(t.perWk), 2)} lb/wk${t.capped ? ` — <span class="over-t">capped at the safe max; the deadline is too tight</span>` : ''} → ${t.perWk < 0 ? '−' : '+'}${fmtN(Math.abs(t.perWk * 500))} kcal/day</li>
-      <li>Maintenance ≈ ${fmtN(t.maint.total)} kcal (resting ${fmtN(t.maint.bmr)} × 1.3 for daily life + ${fmtN(t.maint.exercise)} from your logged workouts)${t.floored ? ' — <span class="over-t">deficit limited to 30% of maintenance</span>' : ''}</li>
+      <li>Maintenance ≈ ${fmtN(t.maint.total)} kcal before exercise (resting ${fmtN(t.maint.bmr)} × 1.3 for daily life)${t.floored ? ' — <span class="over-t">deficit limited to 30% of maintenance</span>' : ''}</li>
+      <li>${S.exerciseEatBack !== false ? `Workouts add on top: whatever a logged workout burns beyond resting is added to that day’s calories (as carbs)${exerciseEarned() ? ` — <b>+${fmtN(exerciseEarned())} kcal today</b>` : ''}` : 'Workouts don’t change your daily calories (turned off)'}</li>
       <li>Protein: 0.8 g × ${fmtN(t.a.goalW, 1)} lb goal weight · fat ≥ 25% of calories · carbs fill the rest</li>
     </ul>
     ${on ? '<p class="muted small">Updates on its own as your weight, workouts and deadline change. Typing your own calorie or macro goal turns this off.</p>' : '<p class="muted small">Off — your own goals below are used.</p>'}</div>`;

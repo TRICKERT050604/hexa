@@ -249,7 +249,7 @@ function dayTotals(date) {
 const isIncomplete = date => !!(S.incompleteDays && S.incompleteDays[date]);
 function setIncomplete(date, on) { S.incompleteDays = S.incompleteDays || {}; if (on) S.incompleteDays[date] = Date.now(); else delete S.incompleteDays[date]; }
 function nutritionStatus(date) {
-  const t = dayTotals(date); const g = nutGoals().calories;
+  const t = dayTotals(date); const g = nutGoals(date).calories;
   if (t.count && isIncomplete(date)) return 'incomplete';
   if (!t.count || !g) return 'none';
   const r = t.calories / g;
