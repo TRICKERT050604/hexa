@@ -60,7 +60,11 @@ function bodySVG() {
   // legs
   // thighs hang from the hips: the outer edge lines up just inside the hip, so bigger thighs fill in toward the middle
   // (pressing together a little) and only push past the hips once they're really big; small thighs leave a gap
-  const thighR = thighW * (male ? 1.03 : 1) / 2, thighC = Math.max(hipW / 2 * 0.97 - thighR, thighR * 0.88), kneeC = Math.max(kneeW / 2 + 0.45, thighC * 0.72), calfC = Math.max(calfW / 2 + 0.45, kneeC), ankleC = Math.max(ankleW / 2 + 0.8, kneeC * 0.92);
+  // Thighs that would stick out past the hips are pressed together like real ones: narrower side to side, deeper front to back,
+  // with the same circumference (rx + rz stays constant), so the measurement still shows but the outline stays inside the hips.
+  const thighR0 = thighW * (male ? 1.03 : 1) / 2, maxR = hipW / 2 * 1.02 / 1.88;
+  const thighK = thighR0 > maxR ? Math.max(maxR / thighR0, 0.72) : 1;
+  const thighR = thighR0 * thighK, thighC = Math.max(hipW / 2 * 0.97 - thighR, thighR * 0.88), kneeC = Math.max(kneeW / 2 + 0.45, thighC * 0.72), calfC = Math.max(calfW / 2 + 0.45, kneeC), ankleC = Math.max(ankleW / 2 + 0.8, kneeC * 0.92);
   const legX = [[3.4, hipW / 4], [3.55, hipW / 4], [3.95, thighC], [4.6, lerp(thighC, kneeC, 0.55)], [5.45, kneeC], [5.9, calfC], [6.5, lerp(calfC, ankleC, 0.6)], [7.05, ankleC], [7.5, ankleC + 0.55]];
   // [u, width, depth ratio, z offset inches]
   const legT = male
@@ -68,14 +72,16 @@ function bodySVG() {
        [5.75, calfW * 1.02, 0.95, -0.4], [6.0, calfW * 0.97, 0.95, -0.4], [6.45, calfW * 0.74, 0.9, -0.2], [6.9, ankleW * 1.05, 0.8, 0], [7.08, ankleW, 0.85, -0.1], [7.3, ankleW * 1.15, 1.6, 0.6]]
     : [[3.4, hipW / 2, 0.9, -0.4], [3.55, hipW / 2, 0.95, -0.4], [3.75, lerp(hipW / 2, thighW, 0.5), 0.95, -0.2], [3.95, thighW, 0.95, 0], [4.6, thighW * 0.83, 0.95, 0.1], [5.2, kneeW * 1.08, 0.88, 0.2], [5.45, kneeW, 0.9, 0.1],
        [5.9, calfW, 0.95, -0.35], [6.45, calfW * 0.76, 0.9, -0.2], [6.9, ankleW * 1.05, 0.8, 0], [7.08, ankleW, 0.85, -0.1], [7.3, ankleW * 1.15, 1.6, 0.6]];
+  // squash factor fades out from the upper thigh to the knee
+  const squash = (u, rx, rz) => { const k = lerp(thighK, 1, clamp((u - 3.95) / (5.2 - 3.95), 0, 1)); if (k === 1) return [rx, rz]; const nrx = rx * k; return [nrx, rz + (rx - nrx)]; };
   const legFold = s => { // hip-to-thigh blend
-    const h = torsoAt(3.55), th = legT.find(r => r[0] === 3.95), tRz = th[1] / 2 * th[2];
+    const h = torsoAt(3.55), th = legT.find(r => r[0] === 3.95), [tRx, tRz] = squash(3.95, th[1] / 2, th[1] / 2 * th[2]);
     const f = lerp(h.z + h.rz, th[3] + tRz, 0.45), b = lerp(h.z - h.rz, th[3] - tRz, 0.45);
-    return { u: 3.75, x: s * lerp(h.tw, interp(legX, 3.95), 0.6), z: (f + b) / 2, rx: lerp(h.rx, th[1] / 2, 0.6), rz: (f - b) / 2 };
+    return { u: 3.75, x: s * lerp(h.tw, interp(legX, 3.95), 0.6), z: (f + b) / 2, rx: lerp(h.rx, tRx, 0.6), rz: (f - b) / 2 };
   };
   const legSecs = s => {
     const T = torsoAt(3.55), top = { u: 3.55, x: s * T.tw, z: T.z, rx: T.rx, rz: T.rz };
-    const rest = legT.filter(r => r[0] >= 3.95).map(([u, w, r, z]) => ({ u, x: s * interp(legX, u), z, rx: w / 2, rz: w / 2 * r }));
+    const rest = legT.filter(r => r[0] >= 3.95).map(([u, w, r, z]) => { const [rx, rz] = squash(u, w / 2, w / 2 * r); return { u, x: s * interp(legX, u), z, rx, rz }; });
     const feet = [{ u: 7.43, x: s * interp(legX, 7.43), z: footL * 0.5 - 1.6, rx: footW / 2, rz: footL / 2 }, { u: 7.5, x: s * interp(legX, 7.5), z: footL * 0.5 - 1.6, rx: footW * 0.49, rz: footL * 0.49 }];
     return [top, legFold(s), ...rest, ...feet];
   };
