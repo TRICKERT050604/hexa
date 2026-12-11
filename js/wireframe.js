@@ -58,7 +58,9 @@ function bodySVG() {
   const torsoAt = u => secAt(torsoSecs, u);
 
   // legs
-  const thighC = Math.max(thighW / 2, hipW / 4), kneeC = Math.max(kneeW / 2 + 0.45, thighC * 0.72), calfC = Math.max(calfW / 2 + 0.45, kneeC), ankleC = Math.max(ankleW / 2 + 0.8, kneeC * 0.92);
+  // thighs hang from the hips: the outer edge lines up just inside the hip, so bigger thighs fill in toward the middle
+  // (pressing together a little) and only push past the hips once they're really big; small thighs leave a gap
+  const thighR = thighW * (male ? 1.03 : 1) / 2, thighC = Math.max(hipW / 2 * 0.97 - thighR, thighR * 0.88), kneeC = Math.max(kneeW / 2 + 0.45, thighC * 0.72), calfC = Math.max(calfW / 2 + 0.45, kneeC), ankleC = Math.max(ankleW / 2 + 0.8, kneeC * 0.92);
   const legX = [[3.4, hipW / 4], [3.55, hipW / 4], [3.95, thighC], [4.6, lerp(thighC, kneeC, 0.55)], [5.45, kneeC], [5.9, calfC], [6.5, lerp(calfC, ankleC, 0.6)], [7.05, ankleC], [7.5, ankleC + 0.55]];
   // [u, width, depth ratio, z offset inches]
   const legT = male
