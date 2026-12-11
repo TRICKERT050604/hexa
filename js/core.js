@@ -197,9 +197,15 @@ function recommend(exId) {
 }
 
 function demoAvgBW() { return DEMO_BW[S.profile.sex === 'female' ? 'female' : 'male'][ageBracket(S.profile.age || 25)]; }
-function avg1RM(ex) {
+/* Baseline = a typical TRAINED lifter of your sex and age at YOUR body weight.
+   std is an ordinary gym-goer's 1RM at the demographic average weight; trained lifters run ~20% above that.
+   Strength grows slower than body weight, so it scales by (your weight / average weight)^⅔. */
+const TRAINED_FACTOR = 1.2;
+function baselineBW(asOf) { const w = latestMeasure('weight', asOf)?.value ?? latestMeasure('weight')?.value ?? S.profile.weightLb; return w > 60 ? w : demoAvgBW(); }
+function avg1RM(ex, asOf) {
   const sexF = S.profile.sex === 'female' ? (LOWER_GROUPS.has(ex.group) ? FEMALE_FACTOR.lower : FEMALE_FACTOR.upper) : 1;
-  return ex.std * demoAvgBW() * AGE_FACTOR[ageBracket(S.profile.age || 25)] * sexF;
+  const ref = demoAvgBW();
+  return ex.std * TRAINED_FACTOR * ref * Math.pow(baselineBW(asOf) / ref, 2 / 3) * AGE_FACTOR[ageBracket(S.profile.age || 25)] * sexF;
 }
 /* Score per muscle group: best (e1RM / demographic average) over a window. 1.0 = average. */
 function groupScores(asOf = today(), windowDays = 60) {
@@ -210,7 +216,7 @@ function groupScores(asOf = today(), windowDays = 60) {
       if (it.type !== 'strength') continue; const ex = EX[it.exId]; if (!ex) continue;
       for (const s of it.sets || []) {
         const w = num(s.w), r = num(s.r); if (w == null || !(r > 0)) continue;
-        const sc = e1rm(loadOf(ex, w), r) / avg1RM(ex);
+        const sc = e1rm(loadOf(ex, w), r) / avg1RM(ex, asOf);
         if (!best[ex.group] || sc > best[ex.group].sc) best[ex.group] = { sc, ex: ex.id };
       }
     }

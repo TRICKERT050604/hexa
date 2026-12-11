@@ -49,8 +49,8 @@ function actOverview() {
   const sex = S.profile.sex === 'female' ? 'Women' : 'Men'; const br = ageBracket(S.profile.age || 25);
   return `<div class="grid act-grid">
     ${card('Strength hexagon', `<div class="hex-wrap">${hexSVG(sc, hasPrev ? prev : null)}</div>
-      <div class="hex-key"><span><i class="k-you"></i>You (best est. 1RM, last 60 days)</span>${hasPrev ? '<span><i class="k-prev"></i>4 weeks ago</span>' : ''}<span><i class="k-avg"></i>Average · ${sex}, ${br}</span><span><i class="k-out"></i>2× average</span></div>`, { cls: 'c-hex' })}
-    ${card('Peripheral', `<div class="pbars">${per}</div><p class="muted small">Center tick = demographic average.</p>`, { cls: 'c-per' })}
+      <div class="hex-key"><span><i class="k-you"></i>You (best est. 1RM, last 60 days)</span>${hasPrev ? '<span><i class="k-prev"></i>4 weeks ago</span>' : ''}<span><i class="k-avg"></i>Trained lifter · ${sex}, ${br}, ${fmtN(baselineBW(), 0)} lb</span><span><i class="k-out"></i>2× that</span></div>`, { cls: 'c-hex' })}
+    ${card('Peripheral', `<div class="pbars">${per}</div><p class="muted small">Center tick = a typical trained lifter your age and weight.</p>`, { cls: 'c-per' })}
     ${card('Driving lifts', `<table class="tbl cy"><tbody>${best}</tbody></table>`, { cls: 'c-best' })}
     ${card('Coach', tipsHTML(workoutInsights()), { cls: 'span-all c-coach' })}
     ${card('Sets per muscle group', weeklySetsCard(t), { cls: 'span-all c-wsets' })}

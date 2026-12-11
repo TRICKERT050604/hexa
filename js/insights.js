@@ -57,7 +57,7 @@ function workoutInsights() {
   if (scored.length >= 4) {
     const weak = scored.reduce((a, b) => sc[a].sc <= sc[b].sc ? a : b), strong = scored.reduce((a, b) => sc[a].sc >= sc[b].sc ? a : b);
     if (sc[weak].sc < sc[strong].sc * 0.75) out.push({ tone: 'info', icon: '⬡', title: `${GROUP_LABEL[weak]} is your weakest axis`,
-      text: `${Math.round(sc[weak].sc * 100)}% of average vs ${GROUP_LABEL[strong]} at ${Math.round(sc[strong].sc * 100)}%. Train it first in the session or add 2–4 weekly sets.` });
+      text: `${Math.round(sc[weak].sc * 100)}% of a trained lifter vs ${GROUP_LABEL[strong]} at ${Math.round(sc[strong].sc * 100)}%. Train it first in the session or add 2–4 weekly sets.` });
   }
   const unscored = GROUPS.filter(g => !sc[g].sc);
   if (scored.length && unscored.length) out.push({ tone: 'info', icon: '○', title: `No recent lifts for ${unscored.map(g => GROUP_LABEL[g]).join(', ')}`, text: 'The hexagon can’t score a muscle group without a logged lift in the last 60 days.' });
