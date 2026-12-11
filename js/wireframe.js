@@ -212,7 +212,7 @@ function bodySVG() {
       e += curve(A, [[2.8, s * 62], [3.1, s * 40], [3.42, s * 20]], def('arms', 2), 'wf-def faint'); // forearm
       return e;
     } });
-    parts.push({ secs: Hh, bottom: 'round', step: 9, mer: 6, bias: 0.25 });
+    parts.push({ secs: Hh, bottom: 'round', step: 9, mer: 6, bias: 0.25, isHand: true });
   });
 
   // ---- paint back to front ----
@@ -238,7 +238,8 @@ function bodySVG() {
     <linearGradient id="wf-sh-fade" gradientUnits="userSpaceOnUse" x1="0" y1="${Y(1.5)}" x2="0" y2="${Y(2.05)}"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity="1"/></linearGradient>
     <mask id="wf-sh-mask" maskUnits="userSpaceOnUse" x="-50" y="-50" width="${W + 100}" height="${H + 100}"><rect x="-50" y="-50" width="${W + 100}" height="${H + 100}" fill="url(#wf-sh-fade)"/></mask></defs>`;
   let wid = 0; const projected = new Map();
-  for (const { p } of items) {
+  const drawPart = p => {
+    let o = '';
     const st = proj(p.secs); projected.set(p, st);
     const id = `wfc${wid++}`; const g0 = p.ghostStart ? proj([p.ghostStart])[0] : null, g1 = p.ghostEnd ? proj([p.ghostEnd])[0] : null;
     const d = wfOutline(st, p.top, p.bottom, p.crotch, g0, g1);
@@ -254,6 +255,17 @@ function bodySVG() {
     }
     if (p.mer) rings += meridians(p.secs, p.mer);
     o += `<g class="${p.cls ? 'wf-' + p.cls : ''}"><clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" class="wf-fill"/><g clip-path="url(#${id})">${rings}${p.extra ? p.extra() : ''}</g>${p.softBottom ? (e => `<g clip-path="url(#wf-out-arms)">${e}</g><g clip-path="url(#wf-in-arms)"><g mask="url(#wf-sh-mask)">${e}</g></g>`)(wfSoftEdge(st, d, p.top, g0, g1)) : p.blendTop ? `<path d="${d}" class="wf-edge" clip-path="url(#wf-out-torso)"/><g clip-path="url(#wf-in-torso)"><path d="${d}" class="wf-edge" mask="url(#wf-sh-mask)"/></g>` : `<path d="${p.openTop ? d.replace(/ Z$/, '') : d}" class="wf-edge"/>`}${p.after ? p.after() : ''}</g>`;
+    return o;
+  };
+  // Arms beside the torso: instead of flipping in front of / behind the torso at one exact angle (which makes the
+  // torso's side line pop on and off along the arm), the arm cross-fades over ~20° of rotation.
+  const tItem = items.find(it => it.p === TP), XF_LO = -2.6, XF_HI = 0;
+  const xf = items.filter(it => it.p.blendTop || it.p.isHand).map(it => ({ it, w: clamp((it.key - tItem.key - XF_LO) / (XF_HI - XF_LO), 0, 1) }));
+  for (const f of xf) if (f.w < 1) f.it.key = Math.min(f.it.key, tItem.key - 1e-3); // fading arms start behind the torso
+  items.sort((a, b) => a.key - b.key);
+  for (const { p } of items) {
+    o += drawPart(p);
+    if (p === TP) for (const f of xf) if (f.w > 0 && f.w < 1) o += `<g opacity="${(f.w * f.w * (3 - 2 * f.w)).toFixed(3)}" clip-path="url(#wf-in-torso)">${drawPart(f.it.p)}</g>`;
   }
 
   // ---- callouts (follow the figure as it turns) ----
