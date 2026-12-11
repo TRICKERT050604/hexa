@@ -52,10 +52,7 @@ function bodySVG() {
        [1.75, Math.max(chestW * 1.14, acro * 0.95), 0.66, 0.06], [2.02, Math.max(chestW * 1.04, latsW), 0.7, 0.08], [2.45, lerp(back, waistW, 0.55), 0.72, 0.03], [2.95, waistW, 0.76, 0.02], [3.3, hipW * 0.97, 0.78, -0.04], [3.55, hipW, 0.72, -0.03]]
     : [[0.85, neckW, 0.95, 0], [1.12, neckW * 1.04, 0.9, -0.05], [1.3, lerp(neckW, acro, 0.55), 0.58, -0.1], [1.45, acro, 0.52, -0.05], [1.7, Math.max(chestW * 1.06, acro * 0.92), 0.72, 0.12],
        [2.05, Math.max(chestW, latsW * 0.97), 0.74, 0.14], [2.5, lerp(back, waistW, 0.45), 0.7, 0.03], [2.95, waistW, 0.7, 0.02], [3.3, hipW * 0.95, 0.78, -0.06], [3.55, hipW, 0.72, -0.04]];
-  // glutes: the back of the hips and tops of the thighs push backward (front stays put)
-  const glute = hipW * (male ? 0.05 : 0.08);
-  const bulge = (secs, prof) => secs.map(s => { const b = glute * interp(prof, s.u); return b ? { ...s, z: s.z - b / 2, rz: s.rz + b / 2 } : s; });
-  const torsoSecs = bulge(torsoT.map(([u, w, r, f]) => ({ u, x: 0, z: f * w / 2, rx: w / 2, rz: w / 2 * r })), [[2.95, 0], [3.3, 0.7], [3.55, 1]])
+  const torsoSecs = torsoT.map(([u, w, r, f]) => ({ u, x: 0, z: f * w / 2, rx: w / 2, rz: w / 2 * r }))
     // the hips become two side-by-side ovals ("twins") that are exactly the tops of the thighs
     .map(t => t.u === 3.3 ? { ...t, tw: t.rx * 0.25, rx: t.rx * 0.75 } : t.u === 3.55 ? { ...t, tw: t.rx / 2, rx: t.rx / 2 } : t);
   const torsoAt = u => secAt(torsoSecs, u);
@@ -69,9 +66,9 @@ function bodySVG() {
        [5.75, calfW * 1.02, 0.95, -0.4], [6.0, calfW * 0.97, 0.95, -0.4], [6.45, calfW * 0.74, 0.9, -0.2], [6.9, ankleW * 1.05, 0.8, 0], [7.08, ankleW, 0.85, -0.1], [7.3, ankleW * 1.15, 1.6, 0.6]]
     : [[3.4, hipW / 2, 0.9, -0.4], [3.55, hipW / 2, 0.95, -0.4], [3.75, lerp(hipW / 2, thighW, 0.5), 0.95, -0.2], [3.95, thighW, 0.95, 0], [4.6, thighW * 0.83, 0.95, 0.1], [5.2, kneeW * 1.08, 0.88, 0.2], [5.45, kneeW, 0.9, 0.1],
        [5.9, calfW, 0.95, -0.35], [6.45, calfW * 0.76, 0.9, -0.2], [6.9, ankleW * 1.05, 0.8, 0], [7.08, ankleW, 0.85, -0.1], [7.3, ankleW * 1.15, 1.6, 0.6]];
-  const legFold = s => { // where the glutes fold into the thigh: the front stays nearly straight, the back tucks in a little faster
+  const legFold = s => { // hip-to-thigh blend
     const h = torsoAt(3.55), th = legT.find(r => r[0] === 3.95), tRz = th[1] / 2 * th[2];
-    const f = lerp(h.z + h.rz, th[3] + tRz, 0.4), b = lerp(h.z - h.rz, th[3] - tRz, 0.5);
+    const f = lerp(h.z + h.rz, th[3] + tRz, 0.45), b = lerp(h.z - h.rz, th[3] - tRz, 0.45);
     return { u: 3.75, x: s * lerp(h.tw, interp(legX, 3.95), 0.6), z: (f + b) / 2, rx: lerp(h.rx, th[1] / 2, 0.6), rz: (f - b) / 2 };
   };
   const legSecs = s => {
@@ -152,7 +149,6 @@ function bodySVG() {
       e += curve(secs, [[3.9, s * 35], [4.5, s * 18], [5.08, -s * 5]], def('legs', 1)); // quad (rectus / vastus lateralis)
       e += curve(secs, [[4.45, -s * 42], [4.85, -s * 45], [5.12, -s * 30], [5.12, -s * 6]], def('legs', 2)); // teardrop
       e += curve(secs, [[3.85, s * 62], [4.55, -s * 15], [5.15, -s * 60]], def('legs', 3), 'wf-def faint'); // sartorius
-      e += curve(secs, [[3.66, s * 120], [3.73, s * 180], [3.7, s * 220]], def('legs', 1)); // glute fold
       e += curve(secs, [[3.95, s * 180], [4.95, s * 178]], def('legs', 2)); // hamstring split
       e += curve(secs, [[5.62, s * 140], [6.0, s * 158], [6.3, s * 180]], def('calves', 1)); // calf heads
       e += curve(secs, [[5.62, s * 220], [5.95, s * 200], [6.3, s * 180]], def('calves', 1));
@@ -165,7 +161,6 @@ function bodySVG() {
   parts.push({ secs: torsoSecs, ghostEnd: torsoGhost, softBottom: true, bottom: 'v', crotch: X(hu * 0.2), mer: male ? 14 : 16, bias: 0, extra: () => {
     const T = torsoSecs; let e = '';
     e += curve(T, [[1.0, 180], [3.25, 180]], def('back', 0)); // spine
-    e += curve(T, [[3.32, 180], [3.6, 180]], def('legs', 0) * 0.6, 'wf-def faint'); // glute cleft
     e += sym(s => curve(T, [[1.27, s * 6], [1.33, s * 28], [1.38, s * 52]], def('traps', 0))); // clavicle
     e += sym(s => curve(T, [[0.98, s * 140], [1.25, s * 112], [1.45, s * 98]], def('traps', 1))); // upper trap edge (back)
     e += sym(s => curve(T, [[1.4, s * 128], [1.85, s * 152], [2.32, s * 180]], def('traps', 1))); // lower trap V
