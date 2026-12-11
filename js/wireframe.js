@@ -201,7 +201,7 @@ function bodySVG() {
   // arms + hands
   [-1, 1].forEach(s => {
     const A = armSecs(s, armT), Hh = armSecs(s, handT);
-    parts.push({ secs: A, top: 'round', step: 10, mer: 8, bias: 0.2, extra: () => {
+    parts.push({ secs: A, top: 'round', step: 10, mer: 8, bias: 0.2, blendTop: true, extra: () => {
       let e = curve(A, [[1.55, s * 98], [1.92, s * 22]], def('shoulders', 0)); // delt insertion V
       e += curve(A, [[1.55, -s * 55], [1.92, s * 22]], def('shoulders', 0));
       e += curve(A, [[1.55, s * 138], [1.92, s * 165]], def('shoulders', 1)); // rear delt
@@ -226,6 +226,17 @@ function bodySVG() {
   o += `<g class="wf-grid">`; for (let y = top; y <= top + usable; y += 27) o += `<line x1="0" x2="${W}" y1="${y}" y2="${y}"/>`; o += `</g>`;
   // floor shadow
   o += `<ellipse cx="${cx}" cy="${Y(7.5) + 4}" rx="${X(hipW * 0.95 + Math.abs(sn) * footL * 0.3)}" ry="${X(1.6)}" class="wf-floor"/>`;
+  // the torso's silhouette: an arm's outline is hidden where it overlaps the torso near the shoulder, so the
+  // deltoid flows into the trap/chest instead of showing as a separate ball, whichever way the body is turned
+  const TP = parts.find(q => q.secs === torsoSecs), tSt = proj(torsoSecs);
+  const torsoD = wfOutline(tSt, TP.top, TP.bottom, TP.crotch, TP.ghostStart ? proj([TP.ghostStart])[0] : null, TP.ghostEnd ? proj([TP.ghostEnd])[0] : null);
+  const armsD = parts.filter(q => q.blendTop).map(q => wfOutline(proj(q.secs), q.top, q.bottom, q.crotch, null, null)).join(' ');
+  o += `<defs><clipPath id="wf-in-torso"><path d="${torsoD}"/></clipPath>
+    <clipPath id="wf-in-arms"><path d="${armsD}"/></clipPath>
+    <clipPath id="wf-out-arms"><path clip-rule="evenodd" d="M-50,-50 H${W + 50} V${H + 50} H-50 Z ${armsD}"/></clipPath>
+    <clipPath id="wf-out-torso"><path clip-rule="evenodd" d="M-50,-50 H${W + 50} V${H + 50} H-50 Z ${torsoD}"/></clipPath>
+    <linearGradient id="wf-sh-fade" gradientUnits="userSpaceOnUse" x1="0" y1="${Y(1.5)}" x2="0" y2="${Y(2.05)}"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity="1"/></linearGradient>
+    <mask id="wf-sh-mask" maskUnits="userSpaceOnUse" x="-50" y="-50" width="${W + 100}" height="${H + 100}"><rect x="-50" y="-50" width="${W + 100}" height="${H + 100}" fill="url(#wf-sh-fade)"/></mask></defs>`;
   let wid = 0; const projected = new Map();
   for (const { p } of items) {
     const st = proj(p.secs); projected.set(p, st);
@@ -242,7 +253,7 @@ function bodySVG() {
       }
     }
     if (p.mer) rings += meridians(p.secs, p.mer);
-    o += `<g class="${p.cls ? 'wf-' + p.cls : ''}"><clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" class="wf-fill"/><g clip-path="url(#${id})">${rings}${p.extra ? p.extra() : ''}</g>${p.softBottom ? wfSoftEdge(st, d, p.top, g0, g1) : `<path d="${p.openTop ? d.replace(/ Z$/, '') : d}" class="wf-edge"/>`}${p.after ? p.after() : ''}</g>`;
+    o += `<g class="${p.cls ? 'wf-' + p.cls : ''}"><clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" class="wf-fill"/><g clip-path="url(#${id})">${rings}${p.extra ? p.extra() : ''}</g>${p.softBottom ? (e => `<g clip-path="url(#wf-out-arms)">${e}</g><g clip-path="url(#wf-in-arms)"><g mask="url(#wf-sh-mask)">${e}</g></g>`)(wfSoftEdge(st, d, p.top, g0, g1)) : p.blendTop ? `<path d="${d}" class="wf-edge" clip-path="url(#wf-out-torso)"/><g clip-path="url(#wf-in-torso)"><path d="${d}" class="wf-edge" mask="url(#wf-sh-mask)"/></g>` : `<path d="${p.openTop ? d.replace(/ Z$/, '') : d}" class="wf-edge"/>`}${p.after ? p.after() : ''}</g>`;
   }
 
   // ---- callouts (follow the figure as it turns) ----
