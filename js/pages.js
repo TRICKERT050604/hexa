@@ -103,6 +103,7 @@ PAGES.home = () => {
   return `<div class="page">
     <div class="page-head"><div><p class="eyebrow">${fmtDate(t, { weekday: 'long', month: 'long', day: 'numeric' })}</p><h1>${greet()}</h1></div></div>
     <div class="grid home-grid">
+      ${card('Log food', `<div class="quick-food"><button class="btn" data-act="qFood" data-how="barcode"><b>▥</b>Scan barcode</button><button class="btn" data-act="qFood" data-how="label"><b>▤</b>Scan label</button><button class="btn" data-act="qFood" data-how="manual"><b>✎</b>Add manually</button></div>`, { cls: 'span-all c-qfood' })}
       ${card('Goals & deadlines', goalsHome(t), { cls: 'span-all c-goals', right: goLink('body', 'Edit goals') })}
       ${card('Nutrition', ringsBlock(t) + yesterdayIncomplete(t), { cls: 'c-rings', right: goLink('nutrition', 'Log food') })}
       ${card("Today's activity", forecast(t), { cls: 'c-fore', right: goLink('activity', 'Workouts') })}
@@ -111,6 +112,15 @@ PAGES.home = () => {
       ${card('This week', weekStrip(t), { cls: 'span-all' })}
       ${card('Suggestions', homeTipsHTML(), { cls: 'span-all c-tips' })}
     </div></div>`;
+};
+
+// home quick-add: always logs to today; results land in the Add food form on the Nutrition tab
+A.qFood = el => {
+  S.ui.nutDate = null;
+  if (el.dataset.how === 'barcode') return A.scanBarcode();
+  if (el.dataset.how === 'label') return A.scanLabel();
+  S.ui.tab = 'nutrition'; save(); render();
+  const c = document.querySelector('.c-add'); if (c) { c.scrollIntoView({ block: 'start' }); c.querySelector('input[name="name"]')?.focus({ preventScroll: true }); }
 };
 
 /* ======================= NUTRITION ======================= */

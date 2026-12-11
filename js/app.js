@@ -2,7 +2,7 @@
 /* ============================================================
    Shell: routing, events, search, settings, backup, sample data
    ============================================================ */
-const TABS = [['home', 'Home'], ['activity', 'Workouts'], ['stats', 'Stats'], ['body', 'Body'], ['sleep', 'Sleep'], ['nutrition', 'Nutrition'], ['tasks', 'Tasks']];
+const TABS = [['home', 'Home'], ['nutrition', 'Nutrition'], ['activity', 'Workouts'], ['stats', 'Stats'], ['body', 'Body'], ['sleep', 'Sleep'], ['tasks', 'Tasks']];
 const APP_VERSION = (document.querySelector('script[src*="app.js"]')?.src.match(/v=(\d+)/) || [])[1] || '?';
 let lastRenderDay = today();
 
