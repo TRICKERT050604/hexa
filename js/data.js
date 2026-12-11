@@ -284,7 +284,7 @@ const LOWER_GROUPS = new Set(['legs', 'glutes', 'calves']);
 const BODY_METRICS = [
   { key: 'weight', label: 'Weight', unit: 'lb' },
   { key: 'bodyFat', label: 'Body fat', unit: '%' },
-  { key: 'waist', label: 'Waist', unit: 'in' },
+  { key: 'waist', label: 'Waist', unit: 'in', hint: 'Level with your belly button, around the love handles. Relaxed, not sucked in. This is what the body-fat estimate uses' },
   { key: 'neck', label: 'Neck', unit: 'in' },
   { key: 'shoulders', label: 'Shoulders (around)', unit: 'in', hint: 'Tape all the way around the body at the widest point of both shoulders, arms relaxed at your sides' },
   { key: 'chest', label: 'Chest', unit: 'in' },

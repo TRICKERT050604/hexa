@@ -49,9 +49,9 @@ function bodySVG() {
   // torso: [u, width, depth ratio, forward offset (× half-width)]
   const torsoT = male
     ? [[0.85, neckW, 0.95, 0], [1.1, neckW * 1.06, 0.9, -0.05], [1.22, lerp(neckW, acro, 0.45), 0.6, -0.12], [1.37, lerp(neckW, acro, 0.86), 0.5, -0.1], [1.47, acro, 0.5, -0.06],
-       [1.75, Math.max(chestW * 1.14, acro * 0.95), 0.66, 0.06], [2.02, Math.max(chestW * 1.04, latsW), 0.7, 0.08], [2.45, lerp(back, waistW, 0.55), 0.72, 0.03], [2.95, waistW, 0.76, 0.02], [3.3, hipW * 0.97, 0.78, -0.04], [3.55, hipW, 0.72, -0.03]]
+       [1.75, Math.max(chestW * 1.14, acro * 0.95), 0.66, 0.06], [2.02, Math.max(chestW * 1.04, latsW), 0.7, 0.08], [2.45, lerp(back, waistW, 0.55), 0.72, 0.03], [3.05, waistW, 0.76, 0.02], [3.3, hipW * 0.97, 0.78, -0.04], [3.55, hipW, 0.72, -0.03]]
     : [[0.85, neckW, 0.95, 0], [1.12, neckW * 1.04, 0.9, -0.05], [1.3, lerp(neckW, acro, 0.55), 0.58, -0.1], [1.45, acro, 0.52, -0.05], [1.7, Math.max(chestW * 1.06, acro * 0.92), 0.72, 0.12],
-       [2.05, Math.max(chestW, latsW * 0.97), 0.74, 0.14], [2.5, lerp(back, waistW, 0.45), 0.7, 0.03], [2.95, waistW, 0.7, 0.02], [3.3, hipW * 0.95, 0.78, -0.06], [3.55, hipW, 0.72, -0.04]];
+       [2.05, Math.max(chestW, latsW * 0.97), 0.74, 0.14], [2.5, lerp(back, waistW, 0.45), 0.7, 0.03], [3.05, waistW, 0.7, 0.02], [3.3, hipW * 0.95, 0.78, -0.06], [3.55, hipW, 0.72, -0.04]];
   const torsoSecs = torsoT.map(([u, w, r, f]) => ({ u, x: 0, z: f * w / 2, rx: w / 2, rz: w / 2 * r }))
     // the hips become two side-by-side ovals ("twins") that are exactly the tops of the thighs
     .map(t => t.u === 3.3 ? { ...t, tw: t.rx * 0.25, rx: t.rx * 0.75 } : t.u === 3.55 ? { ...t, tw: t.rx / 2, rx: t.rx / 2 } : t);
@@ -257,7 +257,7 @@ function bodySVG() {
   call('CHEST', 'chest', front ? { x: surf(torsoSecs, 2.0, -45).x, y: Y(2.0) } : edge(torsoSecs, 1.85, -1), -1);
   call('LATS', 'lats', edge(torsoSecs, 1.92, 1), 1);
   call('TRICEPS', 'triceps', edge(armL, 2.5, -1), -1);
-  call('WAIST', 'waist', edge(torsoSecs, 2.95, -1), -1);
+  call('WAIST', 'waist', edge(torsoSecs, 3.05, -1), -1); // belly-button height, where the Navy method measures
   call('HIPS', 'hips', edge(torsoSecs, 3.5, -1), -1);
   call('CALF', 'calves', edge(legL, 5.9, -1), -1);
   call('BICEPS', 'biceps', edge(armR, 2.25, 0), 1);

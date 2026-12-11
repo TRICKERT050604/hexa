@@ -393,6 +393,7 @@ PAGES.body = () => {
         <div class="row2"><label class="fld"><span>Date</span><input type="date" value="${wDate}" data-ch="weighDate"></label></div>
         <div class="row3">${mField(wDate, 'weight')}${mField(wDate, 'waist')}${mField(wDate, 'neck')}${fem ? mField(wDate, 'hips') : ''}</div>
         <p class="muted small">Body fat is calculated automatically (U.S. Navy method: waist, neck${fem ? ', hips' : ''}, height, sex) — no need to enter it. Values save as you type.</p>
+        <p class="muted small">Waist: ${esc(BM.waist.hint.toLowerCase())}.</p>
         <div class="row2 sched"><label class="check"><input type="checkbox" ${S.weighIn.enabled ? 'checked' : ''} data-ch="weighEnabled"> Recurring weigh-in every</label>
           <select data-ch="weighDay">${DOW_FULL.map((n, i) => `<option value="${i}" ${S.weighIn.day === i ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`, { cls: 'c-weigh' })}
       ${card('Latest', latestRows ? `<table class="tbl"><tbody>${latestRows}</tbody></table>` : '<p class="muted">No measurements yet.</p>', { cls: 'c-latest' })}
